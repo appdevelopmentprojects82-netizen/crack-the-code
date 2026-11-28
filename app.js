@@ -245,8 +245,8 @@ const App = (function () {
     const s = S();
     if (document.hidden && s.settings.notify && window.Notification && Notification.permission === 'granted') {
       const opts = { body: 'Your lives are full ❤️ Come back and crack the next code!', icon: 'icons/icon-192.png', tag: 'lives' };
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (r) { r.showNotification('Code Quest', opts); });
-      else { try { new Notification('Code Quest', opts); } catch (e) { /* not allowed here */ } }
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (r) { r.showNotification('Code Hunt: Escape', opts); });
+      else { try { new Notification('Code Hunt: Escape', opts); } catch (e) { /* not allowed here */ } }
     }
   }
 
@@ -354,7 +354,7 @@ const App = (function () {
     box.innerHTML = '';
     if (SUPPORT_EMAIL) {
       const a = document.createElement('a');
-      a.className = 'wide-btn'; a.href = 'mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Code Quest help');
+      a.className = 'wide-btn'; a.href = 'mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Code Hunt: Escape help');
       a.textContent = '✉️ EMAIL SUPPORT';
       box.appendChild(a);
     }

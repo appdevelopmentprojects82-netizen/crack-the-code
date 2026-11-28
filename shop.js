@@ -2,7 +2,7 @@
    SHOP - products, local-currency prices and purchases
    --------------------------------------------------------------------------
    PRICES: set in US dollars below. Each player sees them in their own
-   currency, rounded UP to end in .49 or .99 (7.53 -> 7.99, 1.31 -> 1.49).
+   currency, rounded UP to end in .99 (7.53 -> 7.99, 1.31 -> 1.99).
    Currencies without cents (yen, won...) end in 9 instead (312 -> 319).
    Exchange rates come from open.er-api.com (free, refreshed once a day);
    if that can't be reached the built-in rates below are used.
@@ -105,7 +105,7 @@ const Prices = (function () {
     catch (e) { return 2; }
   }
 
-  // round UP to .49 / .99 (or to ...9 for currencies without cents)
+  // round UP to .99 (or to ...9 for currencies without cents)
   function charm(x, cur) {
     if (decimals(cur) === 0) {
       const step = Math.max(10, Math.pow(10, Math.floor(Math.log10(Math.max(x, 1))) - 1));
@@ -114,7 +114,6 @@ const Prices = (function () {
     const whole = Math.floor(x);
     const cents = Math.round((x - whole) * 100);
     if (cents === 0) return whole - 0.01;          // exactly 7.00 -> 6.99
-    if (cents <= 49) return whole + 0.49;
     return whole + 0.99;
   }
 

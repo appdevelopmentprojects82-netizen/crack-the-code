@@ -872,3 +872,54 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 .match-who.found { box-shadow: 0 0 0 4px #3fd27a, 0 0 18px rgba(63,210,122,.7); }
 #map .map-node b, #map #play-btn #play-level { font-family: var(--font); font-weight: 900; }
 .rank-tabs button:not(.on) { background: rgba(255,255,255,.08); color: #f3e3c8; }
+
+/* ============================ UPDATE 7: 3D icons, fog between map pictures ============================ */
+/* buttons drawn as painted 3D pictures (art/ui) instead of coloured boxes */
+.side-btn.round, #daily-btn, #settings-btn, #home-btn, #help-btn, #nav button {
+  background: center / contain no-repeat transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
+  filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.side-btn.round > span, .side-btn.round > svg, .side-btn.adv > .coin, #daily-btn > svg, #settings-btn > svg, #home-btn > svg, #nav button > svg { display: none; }
+.side-btn.round { width: 62px; height: 62px; }
+.side-btn.round:active, #daily-btn:active, #settings-btn:active, #home-btn:active, #help-btn:active { transform: scale(.9); box-shadow: none; }
+.side-btn.dp      { background-image: url("art/ui/daily.png") !important; }
+.side-btn.race    { background-image: url("art/ui/race.png") !important; }
+.side-btn.friends { background-image: url("art/ui/friends.png") !important; }
+.side-btn.chest   { background-image: url("art/ui/chest.png") !important; }
+.side-btn.ach     { background-image: url("art/ui/goals.png") !important; }
+.side-btn.adv     { background-image: url("art/ui/free.png") !important; }
+#daily-btn    { width: 50px; height: 50px; background-image: url("art/ui/targets.png") !important; }
+#settings-btn { width: 46px; height: 46px; background-image: url("art/ui/settings.png") !important; }
+#home-btn     { width: 42px; height: 42px; background-image: url("art/ui/home.png") !important; }
+#help-btn     { width: 42px; height: 42px; background-image: url("art/ui/help.png") !important; color: transparent; font-size: 0; }
+.chest-meter { right: -4px; }
+/* bottom bar */
+#nav button { width: 66px; height: 62px; transition: transform .15s, filter .15s; }
+#nav button[data-go="shop"]  { background-image: url("art/ui/shop.png") !important; }
+#nav button[data-go="home"]  { background-image: url("art/ui/home.png") !important; }
+#nav button[data-go="ranks"] { background-image: url("art/ui/leaderboard.png") !important; }
+#nav button:not(.on) { filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)) saturate(.75) brightness(.85); transform: scale(.86); }
+#nav button.on { transform: translateY(-6px) scale(1.08); filter: drop-shadow(0 0 10px rgba(255,216,74,.85)) drop-shadow(0 5px 5px rgba(0,0,0,.55)); }
+/* heart, coin, hint bulb and wand pictures */
+.heart::before { background: url("art/ui/heart.png") center / contain no-repeat; }
+.heart span { margin-top: -1px; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.8); }
+.coin { background-image: url("art/ui/coin.png"); }
+.wand { background: url("art/ui/wand.png") center / contain no-repeat; }
+.bulb { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; margin-right: 3px; font-style: normal;
+  background: url("art/ui/hint.png") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+#elim-btn .wand { width: 22px; height: 22px; }
+
+/* splash title */
+.splash-title span { display: block; font-size: .62em; letter-spacing: 6px; margin-top: 4px; }
+
+/* thick drifting fog where two map pictures meet */
+.map-fog { position: absolute; left: 0; width: 100%; overflow: hidden; pointer-events: none; z-index: 2; }
+.map-fog i { position: absolute; top: 0; left: 0; height: 100%; width: calc(100% + var(--fw));
+  background: url("art/fog.png") 0 0 / var(--fw) 100% repeat-x; animation: fog-drift 80s linear infinite; }
+.map-fog i + i { opacity: .85; animation: fog-drift-back 55s linear infinite; }
+@keyframes fog-drift      { from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--fw))); } }
+@keyframes fog-drift-back { from { transform: translateX(calc(-1 * var(--fw))) scaleY(-1); } to { transform: translateX(0) scaleY(-1); } }
+@media (prefers-reduced-motion: reduce) { .map-fog i { animation: none; } }
+/* the game name is gone from the home page, so the side buttons sit higher */
+.side-col { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
+/* daily targets: keep the countdown clear of the CLAIM REWARD button */
+#daily #dl-reset { margin: 14px 0 10px; }

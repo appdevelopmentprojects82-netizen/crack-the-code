@@ -1,9 +1,11 @@
 // Keeps the game working offline once it has been opened.
 // Change VERSION whenever you change a file, so phones fetch the new one.
-const VERSION = 'ctcm-16';
+const VERSION = 'ctcm-18';
 const FILES = [
-  './', 'index.html', 'style.css?v=16', 'sounds.js?v=16', 'ads.js?v=16', 'account.js?v=16', 'shop.js?v=16', 'leaderboard.js?v=16', 'tour.js?v=16', 'quest.js?v=16', 'game.js?v=16', 'extras.js?v=16', 'app.js?v=16',
-  'manifest.json', 'art/splash.jpg', 'art/wood.jpg', 'art/coin.svg',
+  './', 'index.html', 'style.css?v=18', 'sounds.js?v=18', 'ads.js?v=18', 'account.js?v=18', 'shop.js?v=18', 'leaderboard.js?v=18', 'tour.js?v=18', 'quest.js?v=18', 'game.js?v=18', 'extras.js?v=18', 'app.js?v=18',
+  'manifest.json', 'art/splash.jpg', 'art/wood.jpg', 'art/coin.svg', 'art/fog.png', 'music/cipher-clock.mp3',
+  'art/ui/chest.png', 'art/ui/coin.png', 'art/ui/daily.png', 'art/ui/free.png', 'art/ui/friends.png', 'art/ui/goals.png', 'art/ui/heart.png', 'art/ui/help.png',
+  'art/ui/hint.png', 'art/ui/home.png', 'art/ui/leaderboard.png', 'art/ui/race.png', 'art/ui/settings.png', 'art/ui/shop.png', 'art/ui/targets.png', 'art/ui/wand.png',
   'art/world/1a.jpg', 'art/world/2a.jpg', 'art/world/3a.jpg', 'art/world/4a.jpg', 'art/world/5a.jpg', 'art/world/6a.jpg', 'art/world/7a.jpg', 'art/world/8a.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'pictures/1.jpg', 'pictures/2.jpg', 'pictures/3.jpg', 'pictures/4.jpg', 'pictures/5.jpg'

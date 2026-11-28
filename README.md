@@ -1,4 +1,4 @@
-# Code Quest — mobile
+# Code Hunt: Escape — mobile
 
 A phone puzzle game. Every level hides a secret code; players crack it from the coloured feedback.
 

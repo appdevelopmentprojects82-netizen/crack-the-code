@@ -1,6 +1,6 @@
 {
-  "name": "Code Quest",
-  "short_name": "Code Quest",
+  "name": "Code Hunt: Escape",
+  "short_name": "Code Hunt",
   "description": "Crack the secret codes on your quest.",
   "start_url": "./index.html",
   "scope": "./",

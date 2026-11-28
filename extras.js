@@ -416,8 +416,8 @@ const Extras = (function () {
   function raceLink(id) { return location.origin + location.pathname + '?race=' + id; }
   function shareRace(id) {
     const url = raceLink(id);
-    const text = '⚔️ ' + S().name + ' challenged you to a Code Quest race! ' + Game.RACE_FEE + ' coins to enter — the winner takes them all.';
-    if (navigator.share) { navigator.share({ title: 'Code Quest race', text: text, url: url }).catch(function () { /* closed */ }); return; }
+    const text = '⚔️ ' + S().name + ' challenged you to a Code Hunt race! ' + Game.RACE_FEE + ' coins to enter — the winner takes them all.';
+    if (navigator.share) { navigator.share({ title: 'Code Hunt race', text: text, url: url }).catch(function () { /* closed */ }); return; }
     copy(url);
     window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank');
   }

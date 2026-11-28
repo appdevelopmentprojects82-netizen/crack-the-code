@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CODE QUEST - MOBILE PUZZLE GAME
+   CODE HUNT: ESCAPE - MOBILE PUZZLE GAME
    --------------------------------------------------------------------------
    Every level hides a secret code. Type a guess and the boxes show:
      green  = right digit in the right place
@@ -333,10 +333,10 @@ const Game = (function () {
     const hb = $('hint-btn');
     hb.innerHTML = '';
     if (save.hints > 0) {
-      hb.appendChild(document.createTextNode('💡 '));
+      const ic = document.createElement('i'); ic.className = 'bulb'; hb.appendChild(ic);
       const b = document.createElement('b'); b.textContent = save.hints; hb.appendChild(b);
     } else {
-      hb.appendChild(document.createTextNode('💡 '));
+      const ic = document.createElement('i'); ic.className = 'bulb'; hb.appendChild(ic);
       const b = document.createElement('b'); coinText(b, HINT_PACK_PRICE + ' 🪙'); hb.appendChild(b);
     }
     hb.disabled = !!c.done;
@@ -736,7 +736,7 @@ const Game = (function () {
   function howToPlay(onEnd) {
     const n = C().code.length, lv = mode === 'level';
     Tour.start([
-      { title: 'WELCOME TO CODE QUEST', text: 'Every level hides a secret code. Crack it to escape!' },
+      { title: 'WELCOME TO CODE HUNT: ESCAPE', text: 'Every level hides a secret code. Crack it to escape!' },
       { el: '#code', title: 'THE SECRET CODE', text: 'These ' + n + ' boxes hide the code. Every digit is different.' },
       { el: '#keypad', title: 'TYPE A GUESS', text: 'Tap ' + n + ' digits, then ✓ to try them.' },
       { el: function () { return document.querySelector('#grid .row'); }, title: 'READ THE COLOURS',
