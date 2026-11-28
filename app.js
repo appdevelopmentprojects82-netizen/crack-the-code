@@ -546,6 +546,8 @@ const App = (function () {
       };
     });
     $('home-lives').onclick = livesModal;
+    // tapping the coins opens the shop (same as the shop tile at the bottom)
+    $('home-coins').onclick = function () { document.querySelector('#nav [data-go="shop"]').click(); };
     $('pfp-btn').onclick = openProfile;
     $('daily-btn').onclick = openDaily;
     $('dl-close').onclick = function () { $('daily').classList.add('hidden'); };

@@ -93,7 +93,7 @@ const Quest = (function () {
   const ART_W = 900, ART_H = 1612;  // size of the pictures in art/world/
   const DOT_GAP = 15;               // px between the little dots on the road
   const MAP_FOG_HEIGHT = 0.26;      // height of the fog band over each join, as a share of one picture's height
-  const MAP_FIRST_START = 0.2;      // where level 1 sits along the first road (0 = bottom of the picture)
+  const MAP_FIRST_START = 0.1;      // where level 1 sits along the first road (0 = bottom of the picture)
 
   const missing = {};               // pictures that failed to load -> use the flipped "a"
   function tileInfo(k) {

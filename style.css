@@ -802,9 +802,6 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 .x-btn:active { transform: scale(.9); }
 
 /* ---- home: the map fills the page, the bottom icons float on it ---- */
-#home:not(.hidden) ~ #nav { background: none; border-top: 0; box-shadow: none; padding-top: 0; }
-#home:not(.hidden) ~ #nav button:not(.on) { background: rgba(43, 26, 12, .82); color: #e9cfa8; border: 2px solid rgba(255, 216, 74, .45);
-  box-shadow: 0 4px 0 rgba(20, 10, 2, .8), 0 6px 14px rgba(0,0,0,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 
 /* ---- watch videos for coins: under GOALS ---- */
 .side-btn.adv { background: linear-gradient(#3fd27a, #1f9a4f); color: #fff; box-shadow: 0 4px 0 #0f5e2e, 0 6px 12px rgba(0,0,0,.5); }
@@ -875,10 +872,10 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 
 /* ============================ UPDATE 7: 3D icons, fog between map pictures ============================ */
 /* buttons drawn as painted 3D pictures (art/ui) instead of coloured boxes */
-.side-btn.round, #daily-btn, #settings-btn, #home-btn, #help-btn, #nav button {
+.side-btn.round, #daily-btn, #settings-btn, #home-btn, #help-btn {
   background: center / contain no-repeat transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
   filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-.side-btn.round > span, .side-btn.round > svg, .side-btn.adv > .coin, #daily-btn > svg, #settings-btn > svg, #home-btn > svg, #nav button > svg { display: none; }
+.side-btn.round > span, .side-btn.round > svg, .side-btn.adv > .coin, #daily-btn > svg, #settings-btn > svg, #home-btn > svg { display: none; }
 .side-btn.round { width: 62px; height: 62px; }
 .side-btn.round:active, #daily-btn:active, #settings-btn:active, #home-btn:active, #help-btn:active { transform: scale(.9); box-shadow: none; }
 .side-btn.dp      { background-image: url("art/ui/daily.png") !important; }
@@ -892,13 +889,6 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 #home-btn     { width: 42px; height: 42px; background-image: url("art/ui/home.png") !important; }
 #help-btn     { width: 42px; height: 42px; background-image: url("art/ui/help.png") !important; color: transparent; font-size: 0; }
 .chest-meter { right: -4px; }
-/* bottom bar */
-#nav button { width: 66px; height: 62px; transition: transform .15s, filter .15s; }
-#nav button[data-go="shop"]  { background-image: url("art/ui/shop.png") !important; }
-#nav button[data-go="home"]  { background-image: url("art/ui/home.png") !important; }
-#nav button[data-go="ranks"] { background-image: url("art/ui/leaderboard.png") !important; }
-#nav button:not(.on) { filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)) saturate(.75) brightness(.85); transform: scale(.86); }
-#nav button.on { transform: translateY(-6px) scale(1.08); filter: drop-shadow(0 0 10px rgba(255,216,74,.85)) drop-shadow(0 5px 5px rgba(0,0,0,.55)); }
 /* heart, coin, hint bulb and wand pictures */
 .heart::before { background: url("art/ui/heart.png") center / contain no-repeat; }
 .heart span { margin-top: -1px; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.8); }
@@ -923,3 +913,40 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 .side-col { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
 /* daily targets: keep the countdown clear of the CLAIM REWARD button */
 #daily #dl-reset { margin: 14px 0 10px; }
+
+/* ============================ UPDATE 8: bottom panel, glow, heart number ============================ */
+/* bottom panel: three tiles, each with a 3D icon and a label; the map stops above it */
+#nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 480px; margin: 0 auto;
+  padding: 6px 10px max(8px, env(safe-area-inset-bottom)) !important;
+  background: linear-gradient(#3a2210, #1f1207) !important; border-top: 3px solid #b8862a !important;
+  box-shadow: 0 -4px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,230,160,.25) !important; }
+#nav button { position: relative; width: auto; height: 70px; border-radius: 14px; padding: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 1px; padding-bottom: 6px; transform: none; filter: none;
+  background: linear-gradient(#6b4422, #452a13) !important; border: 2px solid #8a5f26 !important;
+  box-shadow: inset 0 2px 0 rgba(255,220,150,.25), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #120a04 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: transform .12s; }
+#nav button small { font-size: 10px; font-weight: 900; letter-spacing: 1px; color: #f3dfb8; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+#nav .nav-ic { display: block; width: 46px; height: 46px; background: center / contain no-repeat; font-style: normal;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+#nav [data-go="shop"] .nav-ic  { background-image: url("art/ui/shop.png"); }
+#nav [data-go="home"] .nav-ic  { background-image: url("art/ui/home.png"); }
+#nav [data-go="ranks"] .nav-ic { background-image: url("art/ui/leaderboard.png"); }
+#nav button.on { transform: none; background: linear-gradient(#ffe48a, #d99a1c) !important; border-color: #fff3c4 !important;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 3px 0 #6e4805, 0 0 14px rgba(255,216,74,.55) !important; }
+#nav button.on small { color: #3b2304; text-shadow: none; }
+#nav button:active { transform: translateY(2px); }
+/* the map ends at the top of the panel */
+#map { bottom: calc(84px + max(0px, env(safe-area-inset-bottom) - 8px)); }
+#home { padding-bottom: 0; }
+
+/* soft white glow behind every 3D icon so it stands out on the map */
+.side-btn.round, #daily-btn, #settings-btn {
+  filter: drop-shadow(0 0 3px rgba(255,255,255,.85)) drop-shadow(0 0 10px rgba(255,255,255,.45)) drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.heart::before { filter: drop-shadow(0 0 3px rgba(255,255,255,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+
+/* side buttons lower down, away from the top bar */
+.side-col { top: calc(max(10px, env(safe-area-inset-top)) + clamp(110px, 21vh, 180px)); }
+
+/* the number of lives sits in the middle of the heart's gem */
+.heart span { position: absolute; left: 46%; top: 39%; transform: translate(-50%, -50%); margin: 0; line-height: 1; }
+#home-coins { cursor: pointer; }
