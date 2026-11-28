@@ -62,10 +62,15 @@ const Extras = (function () {
   // ---------------- one window for all of these ----------------
   // sheet({ icon, title, body: element, main: { text, action, disabled, cls }, closeText })
   let sheetTick = null, sheetOnClose = null;
+  // the painted 3D pictures used instead of emoji at the top of pop-ups
+  const ICON_ART = { '⚔️': 'race', '📅': 'daily', '👥': 'friends', '🏅': 'goals', '🧰': 'chest', '🎁': 'targets', '🏆': 'leaderboard', '🎲': 'race' };
+  function artIcon(name) { const i = el('i', 'art-ic'); i.style.backgroundImage = 'url("art/ui/' + name + '.png")'; return i; }
   function sheet(o) {
     clearInterval(sheetTick); sheetTick = null;
     sheetOnClose = o.onClose || null;
-    $('x-icon').textContent = o.icon || '';
+    const ic = $('x-icon'); ic.innerHTML = '';
+    if (ICON_ART[o.icon]) ic.appendChild(artIcon(ICON_ART[o.icon]));
+    else ic.textContent = o.icon || '';
     $('x-title').textContent = o.title || '';
     const body = $('x-body');
     body.innerHTML = '';
@@ -127,7 +132,8 @@ const Extras = (function () {
     const s = S();
     const ready = chestReady();
     const body = el('div', 'chest-box');
-    const chest = el('div', 'chest' + (ready ? ' ready' : ''), '🧰');
+    const chest = el('div', 'chest' + (ready ? ' ready' : ''));
+    chest.appendChild(artIcon('chest'));
     body.appendChild(chest);
     const bar = el('div', 'chest-bar');
     const fill = el('i'); fill.style.width = Math.min(100, s.chestStars / CHEST_STARS * 100) + '%'; bar.appendChild(fill);
@@ -458,10 +464,10 @@ const Extras = (function () {
     // two ways to race
     const pick = el('div', 'race-pick');
     const fr = el('button', 'race-opt friend');
-    fr.appendChild(el('span', 'ro-i', '👥')); fr.appendChild(el('b', '', 'RACE A FRIEND')); fr.appendChild(el('small', '', 'Pick from your friends'));
+    fr.appendChild(artIcon('friends')); fr.appendChild(el('b', '', 'RACE A FRIEND')); fr.appendChild(el('small', '', 'Pick from your friends'));
     fr.onclick = pickFriends;
     const rn = el('button', 'race-opt random');
-    rn.appendChild(el('span', 'ro-i', '🎲')); rn.appendChild(el('b', '', 'RANDOM PLAYER')); rn.appendChild(el('small', '', 'Find an opponent now'));
+    rn.appendChild(artIcon('race')); rn.appendChild(el('b', '', 'FIND A MATCH')); rn.appendChild(el('small', '', 'Race a player now'));
     rn.onclick = randomMatch;
     pick.appendChild(fr); pick.appendChild(rn);
     body.insertBefore(pick, body.children[1]);
@@ -498,7 +504,7 @@ const Extras = (function () {
       s.coins += Game.RACE_FEE; Game.persist(); App.update();
       Game.toast('Search cancelled — ' + Game.RACE_FEE + ' 🪙 back');
     }
-    sheet({ icon: '🎲', title: 'RANDOM PLAYER', body: body, onClose: cancel,
+    sheet({ icon: '🎲', title: 'FIND A MATCH', body: body, onClose: cancel,
       tick: function () { const left = Math.max(0, Math.ceil(RACE_MATCH_SECONDS - (Date.now() - started) / 1000)); if (!over) msg.textContent = 'Finding a player… ' + left; } });
     $('x-main').classList.add('hidden');
     Board.raceCreate(id, race, function (ok) {
@@ -706,6 +712,16 @@ const Extras = (function () {
             closeSheet(); reward(st.share);
           } };
         } else main = { text: '⚔️ NEW RACE', cls: 'green', action: pickFriends };
+        // invited friends who never joined before the race ended: invite them again to a new race
+        const missing = race.random ? [] : (race.invited || []).filter(function (pid) { return !race.players.some(function (p) { return p.id === pid; }); });
+        if (missing.length && race.by && race.by.pid === S().pid) {
+          const names = missing.map(function (pid) { return (friends()[pid] || {}).name || 'your friend'; }).join(', ');
+          body.appendChild(el('div', 'race-step', '⌛ ' + names + ' did not join in time.'));
+          const again = el('button', 'wide-btn resend-btn');
+          coinText(again, '🔁 RESEND INVITE · ' + Game.RACE_FEE + ' 🪙');
+          again.onclick = function () { createRace(missing); };
+          body.appendChild(again);
+        }
       }
       sheet({ icon: '⚔️', title: st.final ? 'RACE RESULT' : 'RACE', body: body, main: main,
         tick: st.final ? null : function () { time.textContent = '⏳ ENDS IN ' + fmtClock(untilUtcEnd()); } });

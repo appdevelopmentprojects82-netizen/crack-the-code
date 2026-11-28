@@ -950,3 +950,15 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 /* the number of lives sits in the middle of the heart's gem */
 .heart span { position: absolute; left: 46%; top: 39%; transform: translate(-50%, -50%); margin: 0; line-height: 1; }
 #home-coins { cursor: pointer; }
+
+/* ============================ UPDATE 9: four buttons per side, pictures in pop-ups ============================ */
+#daily-btn.round, #settings-btn.round { width: 62px; height: 62px; margin: 0; }
+.side-col { gap: 26px; }
+/* labels may take two short lines (DAILY PUZZLE, DAILY REWARDS) */
+.side-btn.round small { bottom: auto; top: calc(100% - 6px); width: 76px; white-space: normal; text-align: center; line-height: 1.05; }
+/* painted pictures at the top of pop-ups, on the race choices and in the chest */
+.art-ic { display: inline-block; width: 68px; height: 68px; font-style: normal; vertical-align: middle;
+  background: center / contain no-repeat; filter: drop-shadow(0 0 4px rgba(255,255,255,.6)) drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.race-opt .art-ic { width: 46px; height: 46px; }
+.chest .art-ic { width: 110px; height: 110px; }
+.resend-btn { margin-top: 8px; }

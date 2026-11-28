@@ -53,7 +53,7 @@ const App = (function () {
         $('load-text').textContent = 'READY!';
         setTimeout(function () {
           $('splash').classList.add('gone');
-          if (Game.inProgress()) play(); else show('home');
+          show('home');                         // always start on the home page (a level in progress is kept)
           Board.push(S());
           Extras.onStart();
           setTimeout(function () { $('splash').remove(); }, 700);
