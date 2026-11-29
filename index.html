@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Code Hunt: Escape">
@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&display=swap">
   <link rel="preload" as="image" href="art/splash.jpg">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <div id="bg"></div>
@@ -105,15 +105,16 @@
     <section id="clue-card">
       <div class="clue-head">
         <span class="label">THE CODE</span>
-        <button id="hint-btn">💡 HINT</button>
-        <button id="elim-btn" aria-label="Eliminate"><i class="wand"></i></button>
       </div>
       <div id="code"></div>
     </section>
 
     <section id="board">
-      <div id="tries">4 TRIES LEFT</div>
       <div id="grid"></div>
+      <div id="tools">
+        <button id="hint-btn" class="tool" aria-label="Hint"><i class="tool-ic bulb"></i><b class="tool-n hidden"></b><small>HINT</small></button>
+        <button id="elim-btn" class="tool" aria-label="Eliminate"><i class="tool-ic wand"></i><b class="tool-n hidden"></b><small>ELIMINATE</small></button>
+      </div>
     </section>
 
     <section id="keypad"></section>
@@ -143,9 +144,11 @@
     <div class="card">
       <div class="m-big"><i class="art-ic" style="background-image:url('art/ui/hint.png')"></i></div>
       <div id="shop-title">GET 3 HINTS</div>
+      <div class="shop-text">A hint shows one digit in its place.</div>
       <div id="shop-have"></div>
       <div id="shop-short"></div>
-      <button id="shop-buy" class="big-btn">BUY 3 HINTS · 700 <i class="coin"></i></button>
+      <button id="shop-buy" class="big-btn">BUY 3 HINTS · 1500 <i class="coin"></i></button>
+      <button id="shop-ad" class="big-btn green">🎬 WATCH 2 ADS · GET 1 HINT</button>
       <button id="shop-more" class="wide-btn more-coins hidden"><i class="coin"></i> BUY MORE COINS</button>
       <button id="shop-close" class="link-btn">NOT NOW</button>
     </div>
@@ -155,10 +158,11 @@
   <div id="elim-modal" class="modal hidden">
     <div class="card">
       <div class="m-big"><i class="wand"></i></div>
-      <div class="sheet-title">ELIMINATE</div>
-      <div class="shop-text">Removes 3 digits that are not in the code from the keypad.</div>
+      <div id="el-title">GET 3 ELIMINATES</div>
+      <div class="shop-text">Each one removes 3 digits that are not in the code from the keypad.</div>
       <div id="el-have"></div>
-      <button id="el-use" class="big-btn">USE</button>
+      <button id="el-use" class="big-btn">BUY 3 ELIMINATES · 1500 <i class="coin"></i></button>
+      <button id="el-ad" class="big-btn green">🎬 WATCH 2 ADS · GET 1 ELIMINATE</button>
       <button id="el-more" class="wide-btn more-coins hidden"><i class="coin"></i> BUY MORE COINS</button>
       <button id="el-close" class="link-btn">NOT NOW</button>
     </div>
@@ -300,15 +304,15 @@
     </div>
   </div>
 
-  <script src="sounds.js?v=21"></script>
-  <script src="ads.js?v=21"></script>
-  <script src="account.js?v=21"></script>
-  <script src="shop.js?v=21"></script>
-  <script src="leaderboard.js?v=21"></script>
-  <script src="tour.js?v=21"></script>
-  <script src="quest.js?v=21"></script>
-  <script src="game.js?v=21"></script>
-  <script src="extras.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="sounds.js?v=23"></script>
+  <script src="ads.js?v=23"></script>
+  <script src="account.js?v=23"></script>
+  <script src="shop.js?v=23"></script>
+  <script src="leaderboard.js?v=23"></script>
+  <script src="tour.js?v=23"></script>
+  <script src="quest.js?v=23"></script>
+  <script src="game.js?v=23"></script>
+  <script src="extras.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

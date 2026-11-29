@@ -167,7 +167,8 @@ const App = (function () {
       k.className = 'lad-mark ' + (m.state || (value >= m.at ? 'done' : ''));
       k.style.left = (m.at / max * 100) + '%';
       const r = document.createElement('b'); r.className = 'lad-prize'; coinText(r, m.label); k.appendChild(r);
-      const pin = document.createElement('i'); pin.className = 'lad-pin'; pin.textContent = m.state === 'done' ? '✓' : m.at; k.appendChild(pin);
+      const pin = document.createElement('i'); pin.className = 'lad-pin'; pin.textContent = m.state === 'done' ? '✓' : (m.pin || m.at); k.appendChild(pin);
+      if (m.cap) { const cp = document.createElement('small'); cp.className = 'lad-cap'; cp.textContent = m.cap; k.appendChild(cp); }
       el.appendChild(k);
     });
   }
@@ -255,7 +256,7 @@ const App = (function () {
   function fillDaily() {
     const d = Game.daily(), T = Game.DAILY_TARGETS, max = T[T.length - 1].levels;
     ladder($('dl-line'), max, d.wins, T.map(function (t, i) {
-      return { at: t.levels, label: '+' + t.coins + ' 🪙', state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
+      return { at: t.levels, pin: t.login ? '👋' : '', cap: t.login ? 'LOGIN' : '', label: '+' + t.coins + ' 🪙', state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
     }));
     $('dl-count').textContent = '🔓 ' + Math.min(d.wins, max) + '/' + max;
     $('dl-reset').textContent = untilMidnight();
@@ -559,6 +560,8 @@ const App = (function () {
     $('lm-refill').onclick = refill;
     $('lm-close').onclick = function () { $('lives-modal').classList.add('hidden'); };
     $('pf-name').addEventListener('change', saveName);
+    // after typing, put the page back where it was (some phones leave it shifted or zoomed)
+    $('pf-name').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); document.body.scrollTop = 0; }, 50); });
     $('pf-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { saveName(); $('pf-name').blur(); } });
     $('pf-done').onclick = function () { saveName(); $('profile').classList.add('hidden'); update(); };
     $('set-sfx').onclick = function () { Sounds.setSfx(!Sounds.sfxOn()); fillSettings(); };

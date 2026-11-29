@@ -17,9 +17,11 @@ const EXTRA_TRIES      = 2;     // locked extra rows, opened with an ad or coins
 const EXTRA_TRY_PRICE  = 100;   // coins for one extra try
 const WIN_COINS        = 40;    // coins for winning a level (an ad doubles them)
 const START_COINS      = 0;     // coins a new player starts with
-const HINT_PACK_PRICE  = 700;   // coins for a pack of hints
+const HINT_PACK_PRICE  = 1500;  // coins for a pack of hints
 const HINT_PACK_SIZE   = 3;     // hints in one pack
-const ELIMINATE_PRICE  = 1500;  // coins for one eliminate (removes 3 wrong digits from the keypad)
+const ELIM_PACK_PRICE  = 1500;  // coins for a pack of eliminates (each removes 3 wrong digits from the keypad)
+const ELIM_PACK_SIZE   = 3;
+const TOOL_AD_SECONDS  = 60;    // 2 ads (1 minute) = 1 free hint or 1 free eliminate
 const ELIMINATE_DIGITS = 3;
 const PICTURES         = 5;     // pictures/1.jpg ... 5.jpg, one per level, repeating
 const LIVES_MAX        = 5;     // losing a level costs one life
@@ -30,12 +32,13 @@ const AD_COINS         = 100;   // coins for watching an ad from the home page o
 const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 100;
 const RACE_DIGITS  = 4, RACE_TRIES  = 6;
 const RACE_FEE = 100, RACE_MAX = 10;   // entry coins per player; the winner takes them all (ties share)
-// DAILY TARGETS: levels won today -> coins (100 a day in total). Resets at midnight.
+// DAILY REWARDS: 50 coins just for logging in, then levels won today -> coins (300 a day in total). Resets at midnight.
 const DAILY_TARGETS = [
-  { levels: 5,  coins: 20 },
-  { levels: 10, coins: 20 },
-  { levels: 15, coins: 20 },
-  { levels: 20, coins: 40 }
+  { levels: 0,  coins: 50, login: true },
+  { levels: 5,  coins: 50 },
+  { levels: 10, coins: 50 },
+  { levels: 15, coins: 50 },
+  { levels: 20, coins: 100 }
 ];
 // WATCH & EARN: ads watched today -> coins (550 a day in total). Resets at midnight.
 const AD_LADDER = [
@@ -172,7 +175,7 @@ const Game = (function () {
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function utcDay() { return new Date().toISOString().slice(0, 10); }     // the same day for everyone
   function daily() {
-    if (!save.daily || save.daily.day !== today()) { save.daily = { day: today(), wins: 0, claimed: [] }; store(); }
+    if (!save.daily || save.daily.day !== today() || !save.daily.v2) { save.daily = { day: today(), wins: save.daily && save.daily.day === today() ? save.daily.wins : 0, claimed: [], v2: true }; store(); }
     return save.daily;
   }
   function dailyReady() {
@@ -329,30 +332,20 @@ const Game = (function () {
     document.body.style.setProperty('--bg', 'url("pictures/' + (((save.level - 1) % PICTURES) + 1) + '.jpg")');
     $('clue-card').classList.toggle('no-tools', mode !== 'level');
 
-    // hint button
-    const hb = $('hint-btn');
-    hb.innerHTML = '';
-    if (save.hints > 0) {
-      const ic = document.createElement('i'); ic.className = 'bulb'; hb.appendChild(ic);
-      const b = document.createElement('b'); b.textContent = save.hints; hb.appendChild(b);
-    } else {
-      const ic = document.createElement('i'); ic.className = 'bulb'; hb.appendChild(ic);
-      const b = document.createElement('b'); coinText(b, HINT_PACK_PRICE + ' 🪙'); hb.appendChild(b);
-    }
-    hb.disabled = !!c.done;
-    // eliminate button
-    const eb = $('elim-btn');
-    eb.innerHTML = '';
-    eb.appendChild(document.createTextNode('🪄 '));
-    const eb2 = document.createElement('b');
-    if (save.elims > 0) eb2.textContent = save.elims; else coinText(eb2, ELIMINATE_PRICE + ' 🪙');
-    eb.appendChild(eb2);
-    eb.disabled = !!c.done;
+    // hint and eliminate buttons (beside the tries): show how many you own, never a price
+    $('tools').classList.toggle('hidden', mode !== 'level');
+    $('board').classList.toggle('with-tools', mode === 'level');
+    [['hint-btn', save.hints], ['elim-btn', save.elims]].forEach(function (t) {
+      const b = $(t[0]), n = b.querySelector('.tool-n');
+      n.textContent = t[1];
+      n.classList.toggle('hidden', !(t[1] > 0));
+      b.disabled = !!c.done;
+    });
 
     // the secret code
     const box = $('code');
     box.innerHTML = '';
-    box.style.gridTemplateColumns = 'repeat(' + n + ', 1fr)';
+    box.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0, 50px))';
     const L = c.locks;
     const nowOpen = [];
     for (let i = 0; i < n; i++) {
@@ -433,8 +426,6 @@ const Game = (function () {
       }
       grid.appendChild(row);
     }
-    const left = Math.max(0, can - c.guesses.length);
-    $('tries').textContent = n + '-DIGIT CODE · ' + left + ' ' + (left === 1 ? 'TRY' : 'TRIES') + ' LEFT';
     $('enter').disabled = entry.length !== n;
     document.querySelectorAll('#keypad button[data-d]').forEach(function (b) {
       const gone = c.elim.indexOf(+b.dataset.d) >= 0;
@@ -452,9 +443,11 @@ const Game = (function () {
     const board = $('board');
     const open = c ? allowed(c) : MAX_TRIES;
     const rows = c ? rowsOf(c) : MAX_TRIES + EXTRA_TRIES;
-    const free = board.clientHeight - $('tries').offsetHeight - 6 - (rows - 1) * 6;
+    const free = board.clientHeight - (rows - 1) * 6;
     const byHeight = Math.floor(free / (open + (rows - open) * 0.55));   // locked rows are shorter
-    const byWidth = Math.floor((board.clientWidth - (n - 1) * 7) / n);
+    const tools = $('tools');
+    const side = tools.classList.contains('hidden') ? 0 : tools.offsetWidth + 10;
+    const byWidth = Math.floor((board.clientWidth - side - (n - 1) * 7) / n);
     $('grid').style.setProperty('--cell', Math.max(24, Math.min(64, byHeight, byWidth)) + 'px');
   }
   window.addEventListener('resize', function () { if (playing) fitGrid(); });
@@ -528,6 +521,7 @@ const Game = (function () {
   }
   function openHintShop() {
     coinText($('shop-have'), 'You have ' + save.coins + ' 🪙');
+    $('shop-title').textContent = 'GET ' + HINT_PACK_SIZE + ' HINTS';
     coinText($('shop-buy'), 'BUY ' + HINT_PACK_SIZE + ' HINTS · ' + HINT_PACK_PRICE + ' 🪙');
     $('shop-buy').disabled = save.coins < HINT_PACK_PRICE;
     $('shop-short').textContent = '';
@@ -544,6 +538,16 @@ const Game = (function () {
     toast('+' + HINT_PACK_SIZE + ' hints!');
     render();
   }
+  // 2 ads (1 minute) for one free hint or eliminate
+  function toolByAd(modal, give) {
+    $(modal).classList.add('hidden');
+    Ads.reward(function (watched) {
+      if (!watched) { toast('No ad available right now'); return; }
+      give(); store();
+      Sounds.play('hint');
+      render();
+    }, { seconds: TOOL_AD_SECONDS, before: musicHooks.before, after: musicHooks.after });
+  }
 
   // ---- eliminate: takes 3 digits that are NOT in the code off the keypad ----
   function elimLeft(c) { return range(10).filter(function (d) { return c.code.indexOf(d) < 0 && c.elim.indexOf(d) < 0; }); }
@@ -551,21 +555,28 @@ const Game = (function () {
     const c = C();
     if (c.done || busy || mode !== 'level') return;
     if (!elimLeft(c).length) { toast('All the wrong digits are already gone!'); return; }
-    const free = save.elims > 0;
+    if (save.elims > 0) { useElim(); return; }
     coinText($('el-have'), 'You have ' + save.coins + ' 🪙');
-    $('el-have').classList.toggle('hidden', free);
-    const b = $('el-use');
-    if (free) b.textContent = 'USE FREE ELIMINATE (' + save.elims + ')';
-    else coinText(b, 'USE · ' + ELIMINATE_PRICE + ' 🪙');
-    b.disabled = !free && save.coins < ELIMINATE_PRICE;
-    $('el-more').classList.toggle('hidden', free || save.coins >= ELIMINATE_PRICE);
+    $('el-title').textContent = 'GET ' + ELIM_PACK_SIZE + ' ELIMINATES';
+    coinText($('el-use'), 'BUY ' + ELIM_PACK_SIZE + ' ELIMINATES · ' + ELIM_PACK_PRICE + ' 🪙');
+    $('el-use').disabled = save.coins < ELIM_PACK_PRICE;
+    $('el-more').classList.toggle('hidden', save.coins >= ELIM_PACK_PRICE);
     $('elim-modal').classList.remove('hidden');
+  }
+  function buyElims() {
+    if (save.coins < ELIM_PACK_PRICE) return;
+    save.coins -= ELIM_PACK_PRICE;
+    save.elims += ELIM_PACK_SIZE;
+    store();
+    $('elim-modal').classList.add('hidden');
+    Sounds.play('hint');
+    toast('+' + ELIM_PACK_SIZE + ' eliminates!');
+    render();
   }
   function useElim() {
     const c = C();
-    const free = save.elims > 0;
-    if (!free && save.coins < ELIMINATE_PRICE) return;
-    if (free) save.elims--; else save.coins -= ELIMINATE_PRICE;
+    if (save.elims <= 0) return;
+    save.elims--;
     const gone = shuffle(elimLeft(c)).slice(0, ELIMINATE_DIGITS);
     c.elim = c.elim.concat(gone);
     entry = entry.filter(function (d) { return gone.indexOf(d) < 0; }); c.entry = entry.slice();
@@ -863,7 +874,9 @@ const Game = (function () {
     });
     $('hint-btn').onclick = hint;
     $('elim-btn').onclick = openElim;
-    $('el-use').onclick = useElim;
+    $('el-use').onclick = buyElims;
+    $('el-ad').onclick = function () { toolByAd('elim-modal', function () { save.elims++; toast('+1 eliminate!'); }); };
+    $('shop-ad').onclick = function () { toolByAd('shop', function () { save.hints++; toast('+1 hint!'); }); };
     $('el-close').onclick = function () { $('elim-modal').classList.add('hidden'); };
     $('shop-buy').onclick = buyHints;
     $('shop-close').onclick = function () { $('shop').classList.add('hidden'); };

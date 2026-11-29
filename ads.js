@@ -72,6 +72,8 @@ const Ads = (function () {
   // the time is reached; then the player taps CLAIM REWARD.
   function reward(done, hooks) {
     hooks = hooks || {};
+    const need = hooks.seconds || AD_SECONDS;            // e.g. 60 = two 30-second ads
+    const maxAds = Math.max(MAX_ADS_IN_A_ROW, Math.ceil(need / 15));
     if (!real) { placeholder(true, done, hooks); return; }
     let watched = 0, count = 0, anyViewed = false;
     if (hooks.before) hooks.before();
@@ -82,7 +84,7 @@ const Ads = (function () {
       const end = function () {
         if (ended) return; ended = true;
         if (viewed) { anyViewed = true; watched += (Date.now() - startAt) / 1000; }
-        if (viewed && watched < AD_SECONDS && count < MAX_ADS_IN_A_ROW) { one(); return; }
+        if (viewed && watched < need && count < maxAds) { one(); return; }
         finish(anyViewed && (viewed || watched > 0));
       };
       window.adBreak({
@@ -119,7 +121,7 @@ const Ads = (function () {
     document.body.appendChild(box);
     const count = box.querySelector('.ad-count');
     const close = box.querySelector('.ad-close');
-    let left = isReward ? PLACEHOLDER_AD_SECONDS : 5;   // level-break ads: 5 seconds
+    let left = isReward ? (hooks.seconds || PLACEHOLDER_AD_SECONDS) : 5;   // level-break ads: 5 seconds
     count.textContent = left;
     const t = setInterval(function () {
       left--;
