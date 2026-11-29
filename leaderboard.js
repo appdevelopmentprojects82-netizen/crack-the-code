@@ -27,7 +27,11 @@ const WEEKLY_SIZE = 50;           // how many players the weekly list shows
 const WEEKLY_PRIZES = [10000, 5000, 2500];   // coins for 1st, 2nd and 3rd of each week
 const BOT_COUNT = 100;            // computer players
 const BOT_TOP_LEVEL = 203;        // the best computer player's level
-const BOT_WEEKLY_SHARE = 0.45;    // about this many of them play in any one week
+const BOT_START_DAY = '2026-11-29';  // computer players have their starting levels on this day (UTC)...
+// ...and then every day each one wins some levels, picked at random per player per day,
+// so the order keeps changing. [chance, levels] - the rest of the time it's 3 or 4.
+const BOT_DAY_GAINS = [[0.07, 10], [0.25, 5]];
+const BOT_DAY_NORMAL = [3, 4];
 
 const Board = (function () {
   function base() {
@@ -52,7 +56,7 @@ const Board = (function () {
   }
   let botList = null;
   function bots() {
-    if (botList) return botList;
+    if (botList) return grow(botList);
     const r = seeded('code-quest-players');
     const seen = {};
     botList = [];
@@ -67,9 +71,44 @@ const Board = (function () {
       const open = (typeof AVATARS !== 'undefined' ? AVATARS : [{ lvl: 1 }]).map(function (a, k) { return a.lvl <= level ? k : -1; }).filter(function (k) { return k >= 0; });
       const id = (1690000000000 + Math.floor(r() * 4e10)).toString(36) + r().toString(36).slice(2, 8);
       botList.push({ id: id, code: userCode(seeded('code-' + id)), name: name, avatar: open[Math.floor(r() * open.length)] || 0, level: level,
-                     stars: Math.round((level - 1) * (1.9 + r() * 0.9)), wins: level - 1, bot: true, seed: i });
+                     base: level, starRate: 1.9 + r() * 0.9, stars: 0, wins: level - 1, bot: true, seed: i });
     }
-    return botList;
+    return grow(botList);
+  }
+
+  // ---- computer players win levels every day ----
+  const DAY = 86400000;
+  const START = Math.floor(Date.parse(BOT_START_DAY + 'T00:00:00Z') / DAY);
+  const FROM = START - 60;        // levels are worked out from here, so past weeks have computer players too
+  function dayGain(b, day) {
+    const x = seeded(b.id + '|day' + day)();
+    for (let k = 0; k < BOT_DAY_GAINS.length; k++) {
+      if (x < BOT_DAY_GAINS[k][0]) return BOT_DAY_GAINS[k][1];
+    }
+    return x < 0.66 ? BOT_DAY_NORMAL[0] : BOT_DAY_NORMAL[1];
+  }
+  const doneDays = {};            // id|day -> levels won on all days before that day (since START)
+  function before(b, day) {
+    const k = b.id + '|' + day;
+    if (doneDays[k] !== undefined) return doneDays[k];
+    let sum = 0;
+    for (let d = FROM; d < day; d++) sum += dayGain(b, d);
+    return (doneDays[k] = sum);
+  }
+  // a computer player's level at time t (the day's levels come in bit by bit through the day)
+  function levelAt(b, t) {
+    const day = Math.max(FROM, Math.floor(t / DAY));
+    const part = t < FROM * DAY ? 0 : Math.min(dayGain(b, day), Math.floor(dayGain(b, day) * ((t % DAY) / DAY + seeded(b.id + '|off')() * 0.3)));
+    return Math.max(1, b.base + before(b, day) + part - before(b, START));
+  }
+  function grow(list) {
+    const now = Date.now();
+    list.forEach(function (b) {
+      b.level = levelAt(b, now);
+      b.wins = b.level - 1;
+      b.stars = Math.round((b.level - 1) * b.starRate);
+    });
+    return list;
   }
   function isBot(id) { return bots().some(function (b) { return b.id === id; }); }
   function bot(id) { return bots().filter(function (b) { return b.id === id; })[0] || null; }
@@ -93,11 +132,8 @@ const Board = (function () {
   }
   // levels a computer player has won in a week (grows through the week)
   function botWeek(b, key, now) {
-    const r = seeded(b.id + '|' + key);
-    if (r() > BOT_WEEKLY_SHARE) return 0;
-    const pace = (1.5 + r() * 9) * (0.45 + b.level / BOT_TOP_LEVEL * 0.8);       // levels a day
-    const days = Math.max(0, Math.min(7, ((now || Date.now()) - weekStart(key)) / 86400000));
-    return Math.floor(pace * days + r() * 2);
+    const from = weekStart(key), to = Math.min(now || Date.now(), from + 7 * DAY);
+    return Math.max(0, levelAt(b, to) - levelAt(b, from));
   }
 
   // ======================= THIS PLAYER =====================================

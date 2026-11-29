@@ -1054,3 +1054,15 @@ input, textarea, select { font-size: 16px !important; }
 #level.tier-hard    { background: linear-gradient(#d6ecff, #9ccbf2); color: #1d3f63; border-color: #3f6f9c; }
 #level.tier-super   { background: linear-gradient(#efe2fd, #c8a6ee); color: #3e2366; border-color: #6c4a9c; }
 #level.tier-extreme { background: linear-gradient(#ffe1de, #f5a3a0); color: #6a1f1c; border-color: #9c4743; }
+
+/* ===== UPDATE 16: guess boxes shorter and as wide as the keypad; bigger keypad; both start at the left edge ===== */
+#board { justify-content: flex-start; align-items: center; }
+#grid { flex: 1 1 auto; min-width: 0; align-self: center; }
+#grid .row { width: 100%; }
+#grid .cell { flex: 1 1 0; width: auto; min-width: 0; height: var(--cell, 44px); border-radius: 10px;
+  font-size: min(calc(var(--cell, 44px) * .6), calc(var(--cell-w, 60px) * .55)); }
+#grid .row.locked .cell { height: calc(var(--cell, 44px) * .55); }
+#keypad { max-width: none; width: 100%; margin: 0; gap: 6px; }
+#board.with-tools + #keypad { width: calc(100% - 54px); }
+#keypad button, body[data-skin] #keypad button { height: min(60px, 7.4dvh); font-size: 26px; border-radius: 12px; }
+@media (max-height: 700px) { #keypad button, body[data-skin] #keypad button { height: 6.3dvh; } }

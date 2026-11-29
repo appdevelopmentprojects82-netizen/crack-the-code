@@ -9,11 +9,14 @@
        The first five bring in a new obstacle each, in this order:
        padlock, spider web, ice, chain, fog. After that they mix, and the
        same obstacle never comes twice in a row. Only ONE obstacle per level.
-     - Hard level: the last level of every world (20, 40, 60 ...), named HARD, SUPER HARD, EXTREME in turn.
+     - Hard levels: none in the first HARD_FROM (21) levels, then one every HARD_EVERY (7) levels:
+       28 HARD, 35 SUPER HARD, 42 EXTREME, 49 HARD, 56 SUPER HARD ...
    ========================================================================== */
 'use strict';
 
-const WORLD_LEVELS   = 20;              // levels in each world (the last one is the boss)
+const WORLD_LEVELS   = 20;              // levels in each world
+const HARD_FROM      = 21;              // no hard levels up to here
+const HARD_EVERY     = 7;               // then a hard level every this many levels
 const SPECIAL_FROM   = 30;              // first obstacle level
 const SPECIAL_GAPS   = [5, 6];          // levels between obstacle levels (taken in turn)
 const OBSTACLES      = ['padlock', 'web', 'ice', 'chain', 'fog'];
@@ -40,10 +43,10 @@ const Quest = (function () {
     const lap = Math.floor(i / WORLDS.length);
     return Object.assign({}, w, { index: i, title: w.name + (lap ? ROMAN[lap] || ' ' + (lap + 1) : ''), first: i * WORLD_LEVELS + 1 });
   }
-  function isBoss(level) { return level % WORLD_LEVELS === 0; }
-  // the hard (last) level of each world takes turns: HARD (20), SUPER HARD (40), EXTREME (60), HARD (80) ...
+  function isBoss(level) { return level > HARD_FROM && (level - HARD_FROM) % HARD_EVERY === 0; }
+  // hard levels take turns: HARD (28), SUPER HARD (35), EXTREME (42), HARD (49) ...
   const HARD_TIERS = [{ key: 'hard', name: 'HARD' }, { key: 'super', name: 'SUPER HARD' }, { key: 'extreme', name: 'EXTREME' }];
-  function tier(level) { return isBoss(level) ? HARD_TIERS[(level / WORLD_LEVELS - 1) % HARD_TIERS.length] : null; }
+  function tier(level) { return isBoss(level) ? HARD_TIERS[((level - HARD_FROM) / HARD_EVERY - 1) % HARD_TIERS.length] : null; }
 
   // which levels have an obstacle, and which one (worked out once, then remembered)
   const specials = {};            // level -> obstacle
@@ -52,8 +55,7 @@ const Quest = (function () {
   function build(upTo) {
     while (nextAt <= upTo) {
       let at = nextAt;
-      const m = at % WORLD_LEVELS;                           // keep 2 levels away from a boss
-      if (m === WORLD_LEVELS - 1) at += 3; else if (m === 0) at += 2; else if (m === 1) at += 1;
+      while (isBoss(at) || isBoss(at - 1) || isBoss(at + 1)) at++;   // never on or next to a hard level
       let kind;
       if (count < OBSTACLES.length) kind = OBSTACLES[count];
       else {

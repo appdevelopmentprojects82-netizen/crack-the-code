@@ -22,6 +22,7 @@ const HINT_PACK_PRICE  = 1500;  // coins for a pack of hints
 const HINT_PACK_SIZE   = 3;     // hints in one pack
 const ELIM_PACK_PRICE  = 1500;  // coins for a pack of eliminates (each removes 3 wrong digits from the keypad)
 const ELIM_PACK_SIZE   = 3;
+const TRY_BOX_MAX      = 44;    // tallest a guess box may be (px); the boxes fill the keypad's width
 const TOOL_AD_SECONDS  = 60;    // ad time (1 minute) for 1 free hint or 1 free eliminate
 const ELIMINATE_DIGITS = 3;
 const PICTURES         = 5;     // pictures/1.jpg ... 5.jpg, one per level, repeating
@@ -160,7 +161,7 @@ const Game = (function () {
       save.lives = Math.min(LIVES_MAX, save.lives + gained);
       save.lifeAt = save.lives >= LIVES_MAX ? null : save.lifeAt + gained * LIFE_MS;
       store();
-      if (window.App) App.livesChanged(save.lives >= LIVES_MAX);
+      if (typeof App !== 'undefined') App.livesChanged(save.lives >= LIVES_MAX);
     }
   }
   function nextLifeIn() { return save.lives >= LIVES_MAX || !LIFE_MS || !save.lifeAt ? 0 : Math.max(0, save.lifeAt + LIFE_MS - Date.now()); }
@@ -469,10 +470,10 @@ const Game = (function () {
     const rows = c ? rowsOf(c) : MAX_TRIES + EXTRA_TRIES;
     const free = board.clientHeight - (rows - 1) * 6;
     const byHeight = Math.floor(free / (open + (rows - open) * 0.55));   // locked rows are shorter
-    const tools = $('tools');
-    const side = tools.classList.contains('hidden') ? 0 : tools.offsetWidth + 10;
-    const byWidth = Math.floor((board.clientWidth - side - (n - 1) * 7) / n);
-    $('grid').style.setProperty('--cell', Math.max(24, Math.min(64, byHeight, byWidth)) + 'px');
+    // the boxes stretch to the width of the keypad; only their height is worked out here
+    const h = Math.max(24, Math.min(TRY_BOX_MAX, byHeight));
+    $('grid').style.setProperty('--cell', h + 'px');
+    $('grid').style.setProperty('--cell-w', Math.floor(($('grid').clientWidth - (n - 1) * 7) / n) + 'px');
   }
   window.addEventListener('resize', function () { if (playing) fitGrid(); });
 
@@ -690,7 +691,7 @@ const Game = (function () {
       if (closeCall) stat('closeCalls');
       store();
       if (DAILY_TARGETS.some(function (t) { return t.levels === d.wins; })) setTimeout(function () { toast('🎯 Daily target reached!'); }, 900);
-      if (window.App && App.onWin) App.onWin();
+      if (typeof App !== 'undefined' && App.onWin) App.onWin();
     }
     const pay = WIN_COINS * (c.boss ? BOSS_COIN_TIMES : 1);
     Sounds.playWin(4000);
@@ -771,7 +772,7 @@ const Game = (function () {
     });
   }
   function clockText(ms) { const t = Math.round((ms || 0) / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
-  function next() { save.level++; newPuzzle(); hideModal(); render(); bossIntro(); maybeTour(); }
+  function next() { save.level++; newPuzzle(); hideModal(); render(); bossIntro(); maybeTour(); Board.push(save); }   // new level on the leaderboard straight away
   function retry() {
     if (!canPlay()) { App.livesModal(); return; }
     newPuzzle(); hideModal(); render(); maybeTour();
@@ -779,7 +780,7 @@ const Game = (function () {
   function hardTier() { return Quest.tier(save.level) || { key: 'hard', name: 'HARD' }; }
   function hardName() { return hardTier().name; }
   function bossIntro() { if (save.cur.boss && save.seen.boss) toast('🔥 ' + hardName() + ' LEVEL — ' + BOSS_TRIES + ' tries, ×' + BOSS_COIN_TIMES + ' coins!'); }
-  function buzz(p) { if (window.App) App.buzz(p); }
+  function buzz(p) { if (typeof App !== 'undefined') App.buzz(p); }
 
   // ======================= GUIDED INSTRUCTIONS ============================
   function howToPlay(onEnd) {
@@ -804,7 +805,7 @@ const Game = (function () {
     { key: 'elim', when: function () { return mode === 'level'; }, steps: function () { return [
       { el: '#elim-btn', title: 'NEW: ELIMINATE 🪄', text: 'Takes ' + ELIMINATE_DIGITS + ' digits that are not in the code off the keypad.' }]; } },
     { key: 'boss', when: function () { return C().boss; }, steps: function () { return [
-      { el: '#level', title: hardName() + ' LEVEL 🔥', text: 'The last level of every world. Only ' + BOSS_TRIES + ' tries — but it pays ×' + BOSS_COIN_TIMES + ' coins!' }]; } },
+      { el: '#level', title: hardName() + ' LEVEL 🔥', text: 'Comes every 7 levels. Only ' + BOSS_TRIES + ' tries — but it pays ×' + BOSS_COIN_TIMES + ' coins!' }]; } },
     { key: 'padlock', sel: '#code .code-box.padlock', steps: function () { return [
       { el: '#code .code-box.padlock', title: 'PADLOCK 🔒', text: 'This box is locked: your guesses won’t show its colour.' },
       { el: function () { const k = document.querySelector('#code .badge.key'); return k && k.parentNode; }, title: 'FIND THE KEY 🔑',
