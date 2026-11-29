@@ -36,7 +36,7 @@ const BOT_DAY_NORMAL = [3, 4];
 const Board = (function () {
   function base() {
     let u = LEADERBOARD_URL;
-    try { u = localStorage.getItem('ctcm-lb-url') || u; } catch (e) { /* ignore */ }   // testing override
+    if (Server.devTools) { try { u = localStorage.getItem('ctcm-lb-url') || u; } catch (e) { /* ignore */ } }   // testing override (developer tools only)
     return u.replace(/\/+$/, '');
   }
   // with the game server on, the old open leaderboard is not used (server boards come in phase 3)

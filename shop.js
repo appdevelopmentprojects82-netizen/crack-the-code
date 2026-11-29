@@ -139,12 +139,12 @@ const Prices = (function () {
     return format(charm(now / (1 - PROMO_PERCENT / 100) + 1e-6, currency), currency);
   }
 
-  return { local: local, was: was, refresh: refresh, currency: function () { return currency; }, _charm: charm,
-           _set: function (c) { if (rates[c]) currency = c; } };
+  return Server.dev({ local: local, was: was, refresh: refresh, currency: function () { return currency; } },
+                    { _charm: charm, _set: function (c) { if (rates[c]) currency = c; } });   // developer tools only
 })();
 
 const Pay = (function () {
-  const testing = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const testing = Server.devTools;     // free test purchases on this computer only (never in the store app)
   // done(ok, message)
   function buy(product, done) {
     if (PAYMENTS_LIVE) { /* connect your payment provider here */ done(false, 'Payments are not connected.'); return; }

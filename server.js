@@ -156,8 +156,16 @@ const Server = (function () {
     };
   });
 
+  // DEVELOPER TOOLS (test shortcuts like Game._state, free test purchases):
+  // only in a browser on this computer, or against the emulator. Never in the
+  // store app (Capacitor also runs as "localhost") and never on the website.
+  const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const devTools = !native && (!!(cfg && cfg.emulator) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname));
+
   return {
-    on: on, emulator: !!(cfg && cfg.emulator),
+    on: on, emulator: !!(cfg && cfg.emulator), devTools: devTools,
+    // adds test shortcuts to a module only when developer tools are allowed
+    dev: function (obj, tools) { return devTools ? Object.assign(obj, tools) : obj; },
     call: call, onView: function (f) { viewers.push(f); },
     uid: function () { return auth && auth.uid; },
     offline: offlineScreen, online: online,

@@ -144,6 +144,6 @@ const Ads = (function () {
     };
   }
 
-  return { banner: banner, interstitial: interstitial, reward: reward, real: real,
-           _seconds: function (n) { PLACEHOLDER_AD_SECONDS = n; } };   // testing helper
+  return Server.dev({ banner: banner, interstitial: interstitial, reward: reward, real: real },
+                    { _seconds: function (n) { PLACEHOLDER_AD_SECONDS = n; } });   // testing helper (developer tools only)
 })();

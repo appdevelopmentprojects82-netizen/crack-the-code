@@ -1274,7 +1274,7 @@ const Game = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return {
+  return Server.dev({
     data: function () { return save; }, persist: store, open: open, close: close,
     render: function () { if (playing) render(); },
     regenLives: regenLives, nextLifeIn: nextLifeIn, refillLives: refillLives, randomName: randomName,
@@ -1294,13 +1294,14 @@ const Game = (function () {
     HINT_PACK_PRICE: HINT_PACK_PRICE, HINT_PACK_SIZE: HINT_PACK_SIZE,
     DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
     // testing helpers
-    noAds: function () { return !!save.noAds; },
+    noAds: function () { return !!save.noAds; }
+  }, {                                 // test shortcuts: developer tools only (server.js)
     _state: function () { return save; },
     _render: function () { wasOpen = null; render(); },
     _new: function () { newPuzzle(); if (playing) render(); },
     _view: function () { return view(C()); },
     _reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } location.reload(); }
-  };
+  });
 })();
 
 // Works offline and can be added to the home screen (only over https / localhost).

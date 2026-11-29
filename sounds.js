@@ -577,13 +577,15 @@ const Sounds = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return {
+  const api = {
     play: play, playWin: playWin, startMusic: startMusic, toggleMusic: toggleMusic, setVolume: setVolume,
     setMusic: setMusic, setSfx: setSfx, setWorld: setWorld,
-    musicOn: function () { return musicOn; }, sfxOn: function () { return sfxOn; },
+    musicOn: function () { return musicOn; }, sfxOn: function () { return sfxOn; }
+  };
+  return Server.dev(api, {
     // for testing: the audio engine, so its output level can be measured
     // testing only: run every step of the tune once (call with music OFF = silent)
     _dryRun: function () { buildMusicGraph(); for (let i = 0; i < 128; i++) playStep(i, ctx.currentTime + 0.5, 0.5); return true; },
     _debug: function () { return { ctx: ctx, musicBus: musicBus, sfxBus: sfxBus, musicOn: musicOn, usingFile: musicFileReady }; }
-  };
+  });
 })();
