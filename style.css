@@ -1028,3 +1028,29 @@ input, textarea, select { font-size: 16px !important; }
 .inf-btn b { font-weight: 900; color: var(--accent); }
 .inf-btn em { font-style: normal; font-weight: 900; font-size: 12px; background: #25c45f; color: #fff; border-radius: 8px; padding: 4px 8px; }
 #daily .lad-cap { font-size: 8.5px; letter-spacing: .3px; }
+
+/* ===== UPDATE 14: match reward line, coin fee on the two match buttons ===== */
+.race-reward { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 10px; text-align: center; }
+.race-reward b { font-size: 13px; font-weight: 900; letter-spacing: 1.5px; color: var(--accent); }
+.race-reward span { font-size: 13px; font-weight: 800; color: #fff; }
+.race-opt small.ro-fee { font-size: 14px; font-weight: 900; opacity: 1; }
+
+/* ===== UPDATE 15: hard levels — HARD (pastel blue), SUPER HARD (pastel purple), EXTREME (pastel red) ===== */
+#map #play-btn.boss .plaque-small { font-size: 7px; letter-spacing: .5px; line-height: 1.1; max-width: 66px; text-align: center; white-space: normal; }
+#map #play-btn.boss .plaque-play { text-shadow: none; }
+#map #play-btn.tier-hard    { background: radial-gradient(circle at 42% 28%, #f2f9ff 0%, #c9e6ff 30%, #9ccbf2 70%, #6fa6d6 100%); color: #1d3f63; border-color: #3f6f9c;
+  box-shadow: inset 0 0 0 3px #e6f4ff, inset 0 -8px 12px rgba(30,70,120,.3), 0 0 0 4px rgba(156,203,242,.55), 0 0 26px rgba(156,203,242,.7), 0 6px 0 #2a4d70, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-super   { background: radial-gradient(circle at 42% 28%, #faf3ff 0%, #e3cdfa 30%, #c8a6ee 70%, #a07ed0 100%); color: #3e2366; border-color: #6c4a9c;
+  box-shadow: inset 0 0 0 3px #f3e8ff, inset 0 -8px 12px rgba(70,30,120,.3), 0 0 0 4px rgba(200,166,238,.55), 0 0 26px rgba(200,166,238,.7), 0 6px 0 #45306a, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-extreme { background: radial-gradient(circle at 42% 28%, #fff4f3 0%, #ffd0cc 30%, #f5a3a0 70%, #d97470 100%); color: #6a1f1c; border-color: #9c4743;
+  box-shadow: inset 0 0 0 3px #ffe9e7, inset 0 -8px 12px rgba(120,30,30,.3), 0 0 0 4px rgba(245,163,160,.55), 0 0 26px rgba(245,163,160,.7), 0 6px 0 #6e2c29, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-hard .plaque-play, #map #play-btn.tier-super .plaque-play, #map #play-btn.tier-extreme .plaque-play { color: inherit; }
+#map .map-node.locked.tier-hard    { background: radial-gradient(circle at 45% 30%, #f2f9ff 0%, #c9e6ff 35%, #9ccbf2 75%, #6fa6d6 100%); color: #1d3f63; border-color: #3f6f9c;
+  box-shadow: inset 0 0 0 2px #e6f4ff, 0 3px 0 #2a4d70, 0 0 12px rgba(156,203,242,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: none; }
+#map .map-node.locked.tier-super   { background: radial-gradient(circle at 45% 30%, #faf3ff 0%, #e3cdfa 35%, #c8a6ee 75%, #a07ed0 100%); color: #3e2366; border-color: #6c4a9c;
+  box-shadow: inset 0 0 0 2px #f3e8ff, 0 3px 0 #45306a, 0 0 12px rgba(200,166,238,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: none; }
+#map .map-node.locked.tier-extreme { background: radial-gradient(circle at 45% 30%, #fff4f3 0%, #ffd0cc 35%, #f5a3a0 75%, #d97470 100%); color: #6a1f1c; border-color: #9c4743;
+  box-shadow: inset 0 0 0 2px #ffe9e7, 0 3px 0 #6e2c29, 0 0 12px rgba(245,163,160,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: none; }
+#level.tier-hard    { background: linear-gradient(#d6ecff, #9ccbf2); color: #1d3f63; border-color: #3f6f9c; }
+#level.tier-super   { background: linear-gradient(#efe2fd, #c8a6ee); color: #3e2366; border-color: #6c4a9c; }
+#level.tier-extreme { background: linear-gradient(#ffe1de, #f5a3a0); color: #6a1f1c; border-color: #9c4743; }

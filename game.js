@@ -15,13 +15,14 @@ const BOSS_TRIES       = 3;     // guesses on a boss level
 const BOSS_COIN_TIMES  = 3;     // a boss pays this many times the normal coins
 const EXTRA_TRIES      = 2;     // locked extra rows, opened with an ad or coins
 const EXTRA_TRY_PRICE  = 100;   // coins for one extra try
+const PAR_SECONDS_PER_DIGIT = 25;   // normal time for a level: 25 s per digit (more time = one star less)
 const WIN_COINS        = 40;    // coins for winning a level (an ad doubles them)
 const START_COINS      = 0;     // coins a new player starts with
 const HINT_PACK_PRICE  = 1500;  // coins for a pack of hints
 const HINT_PACK_SIZE   = 3;     // hints in one pack
 const ELIM_PACK_PRICE  = 1500;  // coins for a pack of eliminates (each removes 3 wrong digits from the keypad)
 const ELIM_PACK_SIZE   = 3;
-const TOOL_AD_SECONDS  = 60;    // 2 ads (1 minute) = 1 free hint or 1 free eliminate
+const TOOL_AD_SECONDS  = 60;    // ad time (1 minute) for 1 free hint or 1 free eliminate
 const ELIMINATE_DIGITS = 3;
 const PICTURES         = 5;     // pictures/1.jpg ... 5.jpg, one per level, repeating
 const LIVES_MAX        = 5;     // losing a level costs one life
@@ -246,6 +247,8 @@ const Game = (function () {
     save.cur = blank(shuffle(range(10)).slice(0, n), p.boss ? BOSS_TRIES : MAX_TRIES, true);
     save.cur.locks = makeLocks(n, p.obstacle);
     save.cur.boss = p.boss;
+    save.cur.startedAt = Date.now();
+    if (!playing) save.cur.pausedAt = save.cur.startedAt;
     entry = [];
     wasOpen = null;
     store();
@@ -342,9 +345,11 @@ const Game = (function () {
     const n = c.code.length;
     const v = view(c);
     theme();
-    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? '👑 BOSS ' : 'LEVEL ') + save.level;
+    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? hardName() + ' LEVEL ' : 'LEVEL ') + save.level;
     $('level').classList.toggle('boss', !!c.boss && mode === 'level');
+    ['hard', 'super', 'extreme'].forEach(function (k) { $('level').classList.toggle('tier-' + k, !!c.boss && mode === 'level' && hardTier().key === k); });
     coinText($('coins'), '🪙 ' + save.coins);
+    Ads.banner($('ad-banner'));          // hides it once Remove Ads is bought
     $('lives').textContent = unlimited() ? '∞' : save.lives;
     $('lives-chip').classList.toggle('full', save.lives >= LIVES_MAX && !unlimited());
     $('lives-chip').classList.toggle('inf', unlimited());
@@ -540,8 +545,8 @@ const Game = (function () {
   }
   function openHintShop() {
     coinText($('shop-have'), 'You have ' + save.coins + ' 🪙');
-    $('shop-title').textContent = 'GET ' + HINT_PACK_SIZE + ' HINTS';
-    coinText($('shop-buy'), 'BUY ' + HINT_PACK_SIZE + ' HINTS · ' + HINT_PACK_PRICE + ' 🪙');
+    $('shop-title').textContent = 'HINT';
+    coinText($('shop-buy'), 'BUY ' + HINT_PACK_SIZE + ' · ' + HINT_PACK_PRICE + ' 🪙');
     $('shop-buy').disabled = save.coins < HINT_PACK_PRICE;
     $('shop-short').textContent = '';
     $('shop-more').classList.toggle('hidden', save.coins >= HINT_PACK_PRICE);
@@ -557,7 +562,7 @@ const Game = (function () {
     toast('+' + HINT_PACK_SIZE + ' hints!');
     render();
   }
-  // 2 ads (1 minute) for one free hint or eliminate
+  // watch an ad (1 minute) for one free hint or eliminate
   function toolByAd(modal, give) {
     $(modal).classList.add('hidden');
     Ads.reward(function (watched) {
@@ -576,8 +581,8 @@ const Game = (function () {
     if (!elimLeft(c).length) { toast('All the wrong digits are already gone!'); return; }
     if (save.elims > 0) { useElim(); return; }
     coinText($('el-have'), 'You have ' + save.coins + ' 🪙');
-    $('el-title').textContent = 'GET ' + ELIM_PACK_SIZE + ' ELIMINATES';
-    coinText($('el-use'), 'BUY ' + ELIM_PACK_SIZE + ' ELIMINATES · ' + ELIM_PACK_PRICE + ' 🪙');
+    $('el-title').textContent = 'ELIMINATE';
+    coinText($('el-use'), 'BUY ' + ELIM_PACK_SIZE + ' · ' + ELIM_PACK_PRICE + ' 🪙');
     $('el-use').disabled = save.coins < ELIM_PACK_PRICE;
     $('el-more').classList.toggle('hidden', save.coins >= ELIM_PACK_PRICE);
     $('elim-modal').classList.remove('hidden');
@@ -649,7 +654,19 @@ const Game = (function () {
     }
   }
 
-  function stars() { const n = C().guesses.length; return n <= 2 ? 3 : n === 3 ? 2 : 1; }
+  // STARS: by tries, then one less if the level took longer than the normal time
+  //   won before the last normal try -> 3, on the last normal try -> 2, on an extra try -> 1
+  //   normal time = PAR_SECONDS_PER_DIGIT for each digit of the code (4 digits = 1:40)
+  function parMs(c) { return c.code.length * PAR_SECONDS_PER_DIGIT * 1000; }
+  function stars() {
+    const c = C(), n = c.guesses.length;
+    let s = n < c.base ? 3 : n === c.base ? 2 : 1;
+    if ((c.ms || 0) > parMs(c)) s--;
+    return Math.max(1, s);
+  }
+  // the level clock only runs while the level is on screen
+  function pauseClock() { const c = save && save.cur; if (mode === 'level' && c && !c.done && !c.pausedAt) { c.pausedAt = Date.now(); store(); } }
+  function resumeClock() { const c = save && save.cur; if (c && c.pausedAt) { if (c.startedAt) c.startedAt += Date.now() - c.pausedAt; delete c.pausedAt; store(); } }
 
   // ======================= WIN / LOSE =====================================
   function win() {
@@ -681,9 +698,9 @@ const Game = (function () {
     confetti();
     render();
     showModal({
-      icon: c.boss ? '👑' : '🔓', title: c.boss ? 'BOSS DEFEATED!' : 'ESCAPED!', cls: 'won' + (closeCall ? ' close' : ''),
+      icon: c.boss ? '🔥' : '🔓', title: c.boss ? hardName() + ' LEVEL CLEARED!' : 'ESCAPED!', cls: 'won' + (closeCall ? ' close' : ''),
       stars: s,
-      line: 'The code was ' + c.code.join(''),
+      line: 'The code was ' + c.code.join('') + '  ·  ⏱ ' + clockText(c.ms) + '  ·  ' + c.guesses.length + (c.guesses.length === 1 ? ' try' : ' tries'),
       extra: closeCall ? '😅 CLOSE CALL!' : '',
       coins: '+' + pay + ' 🪙',
       button: '▶ WATCH AD · GET ' + (pay * 2) + ' 🪙', action: watchForDouble,
@@ -759,7 +776,9 @@ const Game = (function () {
     if (!canPlay()) { App.livesModal(); return; }
     newPuzzle(); hideModal(); render(); maybeTour();
   }
-  function bossIntro() { if (save.cur.boss && save.seen.boss) toast('👑 BOSS LEVEL — ' + BOSS_TRIES + ' tries, ×' + BOSS_COIN_TIMES + ' coins!'); }
+  function hardTier() { return Quest.tier(save.level) || { key: 'hard', name: 'HARD' }; }
+  function hardName() { return hardTier().name; }
+  function bossIntro() { if (save.cur.boss && save.seen.boss) toast('🔥 ' + hardName() + ' LEVEL — ' + BOSS_TRIES + ' tries, ×' + BOSS_COIN_TIMES + ' coins!'); }
   function buzz(p) { if (window.App) App.buzz(p); }
 
   // ======================= GUIDED INSTRUCTIONS ============================
@@ -785,7 +804,7 @@ const Game = (function () {
     { key: 'elim', when: function () { return mode === 'level'; }, steps: function () { return [
       { el: '#elim-btn', title: 'NEW: ELIMINATE 🪄', text: 'Takes ' + ELIMINATE_DIGITS + ' digits that are not in the code off the keypad.' }]; } },
     { key: 'boss', when: function () { return C().boss; }, steps: function () { return [
-      { el: '#level', title: 'BOSS LEVEL 👑', text: 'The last level of every world. Only ' + BOSS_TRIES + ' tries — but it pays ×' + BOSS_COIN_TIMES + ' coins!' }]; } },
+      { el: '#level', title: hardName() + ' LEVEL 🔥', text: 'The last level of every world. Only ' + BOSS_TRIES + ' tries — but it pays ×' + BOSS_COIN_TIMES + ' coins!' }]; } },
     { key: 'padlock', sel: '#code .code-box.padlock', steps: function () { return [
       { el: '#code .code-box.padlock', title: 'PADLOCK 🔒', text: 'This box is locked: your guesses won’t show its colour.' },
       { el: function () { const k = document.querySelector('#code .badge.key'); return k && k.parentNode; }, title: 'FIND THE KEY 🔑',
@@ -943,6 +962,7 @@ const Game = (function () {
       return false;
     }
     const p = C();
+    if (mode === 'level') resumeClock();
     if (!p.startedAt) { p.startedAt = Date.now(); store(); }
     playing = true;
     wasOpen = null;
@@ -955,10 +975,13 @@ const Game = (function () {
     return true;
   }
   function close() {
+    pauseClock();
     playing = false; Tour.stop(); hideModal();
     ['shop', 'extra-modal', 'elim-modal'].forEach(function (id) { $(id).classList.add('hidden'); });
     mode = 'level'; raceId = null;
   }
+
+  document.addEventListener('visibilitychange', function () { if (!playing) return; if (document.hidden) pauseClock(); else if (mode === 'level') resumeClock(); });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
@@ -981,6 +1004,7 @@ const Game = (function () {
     HINT_PACK_PRICE: HINT_PACK_PRICE, HINT_PACK_SIZE: HINT_PACK_SIZE,
     DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
     // testing helpers
+    noAds: function () { return !!save.noAds; },
     _state: function () { return save; },
     _render: function () { wasOpen = null; render(); },
     _new: function () { newPuzzle(); if (playing) render(); },

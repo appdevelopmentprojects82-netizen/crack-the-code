@@ -35,9 +35,14 @@ const Ads = (function () {
     window.adConfig({ preloadAdBreaks: 'on', sound: 'on' });
   }
 
+  function noAds() { try { return typeof Game !== 'undefined' && !!Game.noAds(); } catch (e) { return false; } }
+
   // ---- banner under the keypad ----
   function banner(el) {
     if (!el) return;
+    if (noAds()) { el.innerHTML = ''; el.classList.add('hidden'); return; }   // bought Remove Ads: no banner
+    el.classList.remove('hidden');
+    if (el.childNodes.length) return;   // already showing
     // 320 x 50 is the standard mobile banner size (IAB / AdMob "BANNER")
     if (real && BANNER_SLOT) {
       const ins = document.createElement('ins');

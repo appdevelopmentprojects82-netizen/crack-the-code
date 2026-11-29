@@ -25,7 +25,7 @@ const ACHIEVEMENTS = [
   { id: 'ice',     icon: '❄️', title: 'Ice Breaker',      text: 'Beat 10 ice levels',                        goal: 10,  coins: 200,  value: function (s) { return s.stats.ices; }, skin: 'frost' },
   { id: 'chain',   icon: '⛓️', title: 'Chain Breaker',    text: 'Beat 10 chain levels',                      goal: 10,  coins: 200,  value: function (s) { return s.stats.chains; } },
   { id: 'fog',     icon: '🌫️', title: 'Fog Walker',       text: 'Beat 10 fog levels',                        goal: 10,  coins: 200,  value: function (s) { return s.stats.fogs; } },
-  { id: 'boss',    icon: '👑', title: 'Boss Slayer',      text: 'Defeat 5 bosses',                           goal: 5,   coins: 500,  value: function (s) { return s.stats.bosses; }, skin: 'gold' },
+  { id: 'boss',    icon: '🔥', title: 'Hard Level Hero',  text: 'Clear 5 hard levels',                           goal: 5,   coins: 500,  value: function (s) { return s.stats.bosses; }, skin: 'gold' },
   { id: 'close',   icon: '😅', title: 'Nerves of Steel',  text: 'Win 10 levels on your last try',            goal: 10,  coins: 200,  value: function (s) { return s.stats.closeCalls; } },
   { id: 'daily',   icon: '📅', title: 'Daily Devotee',    text: 'Solve 7 daily puzzles',                     goal: 7,   coins: 300,  value: function (s) { return s.stats.dailies; } },
   { id: 'race',    icon: '⚔️', title: 'Racer',            text: 'Win 3 matches against friends',               goal: 3,   coins: 300,  value: function (s) { return s.stats.raceWins; }, skin: 'neon' },
@@ -449,7 +449,7 @@ const Extras = (function () {
   function openRaces() {
     markSeen();
     const body = el('div', 'race-box');
-    body.appendChild(el('div', 'dp-chips', RACE_CHIPS()));
+    const rw = el('div', 'race-reward'); rw.appendChild(el('b', '', 'REWARD')); rw.appendChild(el('span', '', 'Winner takes all coins collected')); body.appendChild(rw);
     const inbox = el('div', 'fr-inbox'); body.appendChild(inbox); fillInbox(inbox);
     const ids = myRaces();
     if (ids.length) {
@@ -469,10 +469,10 @@ const Extras = (function () {
     // two ways to race
     const pick = el('div', 'race-pick');
     const fr = el('button', 'race-opt friend');
-    fr.appendChild(artIcon('friends')); fr.appendChild(el('b', '', 'MATCH A FRIEND')); fr.appendChild(el('small', '', 'Pick from your friends'));
+    fr.appendChild(artIcon('friends')); fr.appendChild(el('b', '', 'MATCH A FRIEND')); fr.appendChild(el('small', 'ro-fee', '🪙 ' + Game.RACE_FEE));
     fr.onclick = pickFriends;
     const rn = el('button', 'race-opt random');
-    rn.appendChild(artIcon('race')); rn.appendChild(el('b', '', 'FIND A MATCH')); rn.appendChild(el('small', '', 'Play a player now'));
+    rn.appendChild(artIcon('race')); rn.appendChild(el('b', '', 'FIND A MATCH')); rn.appendChild(el('small', 'ro-fee', '🪙 ' + Game.RACE_FEE));
     rn.onclick = randomMatch;
     pick.appendChild(fr); pick.appendChild(rn);
     body.insertBefore(pick, body.children[1]);
@@ -747,7 +747,7 @@ const Extras = (function () {
             s.raceWon[id] = true; s.coins += st.share; Game.stat('raceWins'); Game.persist();
             closeSheet(); reward(st.share);
           } };
-        } else main = { text: '⚔️ NEW MATCH', cls: 'green', action: pickFriends };
+        } else main = { text: '⚔️ NEW MATCH', cls: 'green', action: openRaces };
         // invited friends who never joined before the race ended: invite them again to a new race
         const missing = race.random ? [] : (race.invited || []).filter(function (pid) { return !race.players.some(function (p) { return p.id === pid; }); });
         if (missing.length && race.by && race.by.pid === S().pid) {

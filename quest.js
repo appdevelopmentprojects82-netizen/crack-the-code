@@ -9,7 +9,7 @@
        The first five bring in a new obstacle each, in this order:
        padlock, spider web, ice, chain, fog. After that they mix, and the
        same obstacle never comes twice in a row. Only ONE obstacle per level.
-     - Boss level: the last level of every world (20, 40, 60 ...).
+     - Hard level: the last level of every world (20, 40, 60 ...), named HARD, SUPER HARD, EXTREME in turn.
    ========================================================================== */
 'use strict';
 
@@ -41,6 +41,9 @@ const Quest = (function () {
     return Object.assign({}, w, { index: i, title: w.name + (lap ? ROMAN[lap] || ' ' + (lap + 1) : ''), first: i * WORLD_LEVELS + 1 });
   }
   function isBoss(level) { return level % WORLD_LEVELS === 0; }
+  // the hard (last) level of each world takes turns: HARD (20), SUPER HARD (40), EXTREME (60), HARD (80) ...
+  const HARD_TIERS = [{ key: 'hard', name: 'HARD' }, { key: 'super', name: 'SUPER HARD' }, { key: 'extreme', name: 'EXTREME' }];
+  function tier(level) { return isBoss(level) ? HARD_TIERS[(level / WORLD_LEVELS - 1) % HARD_TIERS.length] : null; }
 
   // which levels have an obstacle, and which one (worked out once, then remembered)
   const specials = {};            // level -> obstacle
@@ -68,7 +71,7 @@ const Quest = (function () {
   // { boss: true/false, obstacle: 'padlock' | 'web' | 'ice' | 'chain' | 'fog' | null }
   function plan(level) {
     if (level > builtTo) build(level + 40);
-    return { boss: isBoss(level), obstacle: specials[level] || null };
+    return { boss: isBoss(level), tier: tier(level), obstacle: specials[level] || null };
   }
 
   // ---------------- the quest map on the home page ----------------
@@ -211,18 +214,18 @@ const Quest = (function () {
       const n = document.createElement(L === level ? 'button' : 'div');
       n.style.left = p[0] + 'px'; n.style.top = p[1] + 'px';
       if (L === level) {
-        n.className = 'map-node now' + (pl.boss ? ' boss' : '');
+        n.className = 'map-node now' + (pl.boss ? ' boss tier-' + pl.tier.key : '');
         n.id = 'play-btn';
         n.setAttribute('aria-label', 'Play level ' + L);
         n.innerHTML = '<span class="plaque-small"></span><span id="play-level"></span><span class="plaque-play">PLAY</span>';
-        n.children[0].textContent = pl.boss ? '👑 BOSS' : 'LEVEL';
+        n.children[0].textContent = pl.boss ? pl.tier.name + ' LEVEL' : 'LEVEL';
         n.children[1].textContent = L;
         n.children[1].className = String(L).length >= 5 ? 'xlong' : String(L).length >= 4 ? 'long' : '';
         n.onclick = onPlay;
       } else {
-        n.className = 'map-node ' + (L < level ? 'done' : 'locked') + (pl.boss ? ' boss' : '');
+        n.className = 'map-node ' + (L < level ? 'done' : 'locked') + (pl.boss ? ' boss tier-' + pl.tier.key : '');
         const num = document.createElement('b'); num.textContent = L; n.appendChild(num);
-        const tag = pl.boss ? '👑' : pl.obstacle ? OBSTACLE_ICONS[pl.obstacle] : '';
+        const tag = pl.boss ? '' : pl.obstacle ? OBSTACLE_ICONS[pl.obstacle] : '';
         if (tag && L > level) { const t = document.createElement('i'); t.textContent = tag; n.appendChild(t); }
       }
       strip.appendChild(n);
@@ -248,5 +251,5 @@ const Quest = (function () {
     mapState = { level: level };
   }
 
-  return { world: world, plan: plan, isBoss: isBoss, drawMap: drawMap, WORLDS: WORLDS };
+  return { world: world, plan: plan, isBoss: isBoss, tier: tier, drawMap: drawMap, WORLDS: WORLDS };
 })();
