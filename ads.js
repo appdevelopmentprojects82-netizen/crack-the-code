@@ -2,7 +2,7 @@
    ADS
    --------------------------------------------------------------------------
    Until ADSENSE_CLIENT is filled in, the game shows PLACEHOLDER ads (a grey
-   banner and a 5-second "ad" screen) so you can see where and when ads appear.
+   banner and a 30-second "ad" screen) so you can see where and when ads appear.
 
    To switch on real Google ads:
      1. Get a Google AdSense account approved for the site.
@@ -17,6 +17,7 @@ const ADS_TEST_MODE  = true;      // true = Google shows test ads only (no earni
 const AD_SECONDS = 30;            // a rewarded ad lasts at least this long; shorter ads are played back to back
 const MAX_ADS_IN_A_ROW = 4;       // never more than this many ads for one reward
 let PLACEHOLDER_AD_SECONDS = AD_SECONDS;
+const LEVEL_AD_SECONDS = 30;      // the level-break ad (every 3rd level). Real Google ads set their own length.
 
 const Ads = (function () {
   const real = /^ca-pub-\d+$/.test(ADSENSE_CLIENT);
@@ -121,7 +122,7 @@ const Ads = (function () {
     document.body.appendChild(box);
     const count = box.querySelector('.ad-count');
     const close = box.querySelector('.ad-close');
-    let left = isReward ? (hooks.seconds || PLACEHOLDER_AD_SECONDS) : 5;   // level-break ads: 5 seconds
+    let left = isReward ? (hooks.seconds || PLACEHOLDER_AD_SECONDS) : LEVEL_AD_SECONDS;
     count.textContent = left;
     const t = setInterval(function () {
       left--;

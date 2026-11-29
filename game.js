@@ -36,13 +36,15 @@ const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 100;
 const RACE_DIGITS  = 4, RACE_TRIES  = 6;
 const RACE_FEE = 100, RACE_MAX = 10;   // entry coins per player; the winner takes them all (ties share)
 // DAILY REWARDS: 50 coins just for logging in, then levels won today -> coins (300 a day in total). Resets at midnight.
+// inf = minutes of unlimited lives, saved for the player to switch on when they like
 const DAILY_TARGETS = [
   { levels: 0,  coins: 50, login: true },
-  { levels: 5,  coins: 50 },
-  { levels: 10, coins: 50 },
+  { levels: 5,  coins: 50, inf: 5 },
+  { levels: 10, coins: 50, inf: 15 },
   { levels: 15, coins: 50 },
-  { levels: 20, coins: 100 }
+  { levels: 20, coins: 100, inf: 30 }
 ];
+const INF_PASSES = [5, 15, 30];      // the unlimited-lives lengths (minutes)
 // WATCH & EARN: ads watched today -> coins (550 a day in total). Resets at midnight.
 const AD_LADDER = [
   { ads: 1, coins: 50 },
@@ -64,11 +66,8 @@ const WEB_BREAKS_AFTER = 3;
 
 // LEVEL-BREAK ADS: shown after the coins for a level have been collected.
 // Levels 1-21: after every 3rd level; 22-100: every 2nd level; 101+: every level.
-function adAfterLevel(level) {
-  if (level <= 21) return level % 3 === 0;
-  if (level <= 100) return (level - 21) % 2 === 0;
-  return true;
-}
+// a level-break ad after every 3rd level
+function adAfterLevel(level) { return level % 3 === 0; }
 
 const SAVE_KEY = 'ctcm-save-v1';
 // -----------------------------------------------------------
@@ -111,6 +110,8 @@ const Game = (function () {
     if (typeof s.hints !== 'number') s.hints = 0;
     if (typeof s.elims !== 'number') s.elims = 0;          // free eliminates (from star chests)
     if (typeof s.lives !== 'number') { s.lives = LIVES_MAX; s.lifeAt = null; }
+    if (!s.infPasses || typeof s.infPasses !== 'object') s.infPasses = {};
+    if (typeof s.infUntil !== 'number') s.infUntil = 0;
     if (typeof s.wins !== 'number') s.wins = Math.max(0, s.level - 1);
     if (typeof s.avatar !== 'number') s.avatar = 0;
     if (!s.name) s.name = randomName();
@@ -162,7 +163,19 @@ const Game = (function () {
     }
   }
   function nextLifeIn() { return save.lives >= LIVES_MAX || !LIFE_MS || !save.lifeAt ? 0 : Math.max(0, save.lifeAt + LIFE_MS - Date.now()); }
+  // ---- unlimited lives: while on, losing a level costs no life ----
+  function unlimited() { return (save.infUntil || 0) > Date.now(); }
+  function unlimitedLeft() { return Math.max(0, (save.infUntil || 0) - Date.now()); }
+  function canPlay() { return save.lives > 0 || unlimited(); }
+  function useInfPass(min) {
+    if (!(save.infPasses[min] > 0)) return false;
+    save.infPasses[min]--;
+    save.infUntil = Math.max(Date.now(), save.infUntil || 0) + min * 60000;   // adds on if one is already running
+    store();
+    return true;
+  }
   function loseLife() {
+    if (unlimited()) return;
     if (save.lives >= LIVES_MAX) save.lifeAt = Date.now();
     save.lives = Math.max(0, save.lives - 1);
     store();
@@ -191,6 +204,7 @@ const Game = (function () {
     if (!t || d.claimed[i] || d.wins < t.levels) return 0;
     d.claimed[i] = true;
     save.coins += t.coins;
+    if (t.inf) save.infPasses[t.inf] = (save.infPasses[t.inf] || 0) + 1;
     store();
     return t.coins;
   }
@@ -331,8 +345,9 @@ const Game = (function () {
     $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? '👑 BOSS ' : 'LEVEL ') + save.level;
     $('level').classList.toggle('boss', !!c.boss && mode === 'level');
     coinText($('coins'), '🪙 ' + save.coins);
-    $('lives').textContent = save.lives;
-    $('lives-chip').classList.toggle('full', save.lives >= LIVES_MAX);
+    $('lives').textContent = unlimited() ? '∞' : save.lives;
+    $('lives-chip').classList.toggle('full', save.lives >= LIVES_MAX && !unlimited());
+    $('lives-chip').classList.toggle('inf', unlimited());
     document.body.style.setProperty('--bg', 'url("pictures/' + (((save.level - 1) % PICTURES) + 1) + '.jpg")');
     $('clue-card').classList.toggle('no-tools', mode !== 'level');
 
@@ -704,11 +719,11 @@ const Game = (function () {
     Sounds.play('wrong');
     buzz([200, 80, 200]);
     render();
-    const any = save.lives > 0;
+    const any = canPlay();
     showModal({
       icon: '💔', title: 'LOCKED IN', cls: 'lost',
       line: 'The code was ' + c.code.join(''),
-      extra: any ? save.lives + ' ❤️ left' : 'You are out of lives!',
+      extra: unlimited() ? '❤️ ∞ Unlimited lives — no life lost!' : any ? save.lives + ' ❤️ left' : 'You are out of lives!',
       button: any ? 'TRY AGAIN ↻' : 'GET LIVES ❤️', action: any ? retry : function () { App.livesModal(); },
       button2: 'HOME', action2: function () { App.home(); }
     });
@@ -741,7 +756,7 @@ const Game = (function () {
   function clockText(ms) { const t = Math.round((ms || 0) / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
   function next() { save.level++; newPuzzle(); hideModal(); render(); bossIntro(); maybeTour(); }
   function retry() {
-    if (save.lives <= 0) { App.livesModal(); return; }
+    if (!canPlay()) { App.livesModal(); return; }
     newPuzzle(); hideModal(); render(); maybeTour();
   }
   function bossIntro() { if (save.cur.boss && save.seen.boss) toast('👑 BOSS LEVEL — ' + BOSS_TRIES + ' tries, ×' + BOSS_COIN_TIMES + ' coins!'); }
@@ -920,7 +935,7 @@ const Game = (function () {
     if (mode === 'race') racePuzzle(id);
     const c = C();
     if (mode === 'level') {
-      if (save.lives <= 0 && (c.done === 'lost' || c.guesses.length === 0)) { App.livesModal(); return false; }
+      if (!canPlay() && (c.done === 'lost' || c.guesses.length === 0)) { App.livesModal(); return false; }
       if (c.done === 'lost') newPuzzle();
     } else if (c.done) {                 // already played: show the result instead
       mode = 'level';
@@ -956,6 +971,7 @@ const Game = (function () {
     buyHints: function () { if (save.coins < HINT_PACK_PRICE) return false; save.coins -= HINT_PACK_PRICE; save.hints += HINT_PACK_SIZE; store(); return true; },
     afterRefill: function () { if (playing && mode === 'level' && save.cur.done === 'lost') retry(); },
     daily: daily, dailyReady: dailyReady, claimDaily: claimDaily, DAILY_TARGETS: DAILY_TARGETS,
+    unlimited: unlimited, unlimitedLeft: unlimitedLeft, canPlay: canPlay, useInfPass: useInfPass, INF_PASSES: INF_PASSES,
     adDay: adDay, adWatched: adWatched, AD_LADDER: AD_LADDER,
     today: today, utcDay: utcDay, stat: stat,
     dailyState: function () { return save.dp && save.dp.day === utcDay() ? save.dp : null; },

@@ -1012,3 +1012,19 @@ input, textarea, select { font-size: 16px !important; }
 .pf-code-note { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 .pc-code { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: var(--accent); margin: -2px 0 8px; }
 #fr-name { text-transform: uppercase; letter-spacing: 2px; }
+
+/* ===== UPDATE 13: share button on home; unlimited lives ===== */
+.share-btn { position: relative; width: 46px; height: 46px; margin-left: 8px; border-radius: 14px; padding: 0; flex: 0 0 auto;
+  background: linear-gradient(#ffe27a, #e0a41c); border: 3px solid #fff3c4; box-shadow: 0 3px 0 #8c5e08, 0 0 12px rgba(255,255,255,.55);
+  display: inline-flex; align-items: center; justify-content: center; color: #5a3605; }
+.share-btn svg { width: 22px; height: 22px; fill: currentColor; margin-top: -8px; }
+.share-btn small { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 8px; font-weight: 900; letter-spacing: .5px; color: #5a3605; }
+.share-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8c5e08; }
+.heart.inf span { font-size: 1.25em; }
+.heart.inf { filter: drop-shadow(0 0 8px rgba(255, 90, 140, .9)); }
+#lm-inf { margin: 4px 0 8px; }
+.inf-btn { display: flex !important; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 8px; }
+.inf-btn span { font-weight: 900; }
+.inf-btn b { font-weight: 900; color: var(--accent); }
+.inf-btn em { font-style: normal; font-weight: 900; font-size: 12px; background: #25c45f; color: #fff; border-radius: 8px; padding: 4px 8px; }
+#daily .lad-cap { font-size: 8.5px; letter-spacing: .3px; }

@@ -124,8 +124,9 @@ const App = (function () {
     const s = S();
     Game.regenLives();
     ['home-coins', 'shop-coins'].forEach(function (id) { coinText($(id), '🪙 ' + s.coins.toLocaleString()); });
-    $('home-lives').firstElementChild.textContent = s.lives;
-    document.querySelectorAll('.heart').forEach(function (h) { h.classList.toggle('full', s.lives >= Game.LIVES_MAX); });
+    const inf = Game.unlimited();
+    $('home-lives').firstElementChild.textContent = inf ? '∞' : s.lives;
+    document.querySelectorAll('.heart').forEach(function (h) { h.classList.toggle('full', s.lives >= Game.LIVES_MAX && !inf); h.classList.toggle('inf', inf); });
     $('daily-btn').classList.toggle('ready', Game.dailyReady());
     if (!$('daily').classList.contains('hidden')) fillDaily();
     if (!$('adr').classList.contains('hidden')) fillAds();
@@ -138,7 +139,8 @@ const App = (function () {
     $('home-ad').classList.toggle('ready', Game.adDay().count < Game.AD_LADDER[Game.AD_LADDER.length - 1].ads);
     avatarHTML($('pfp-btn'), s.avatar);
     const wait = Game.nextLifeIn();
-    const note = s.lives <= 0 ? (wait ? '❤️ Next life in ' + clock(wait) : 'Out of lives')
+    const note = inf ? '❤️ ∞ Unlimited lives · ' + clock(Game.unlimitedLeft())
+      : s.lives <= 0 ? (wait ? '❤️ Next life in ' + clock(wait) : 'Out of lives')
       : s.level === 101 ? 'NEW: 5-DIGIT CODES!' : s.level === 201 ? 'NEW: 6-DIGIT CODES!' : '';
     $('play-note').textContent = note;
     $('play-note').classList.toggle('hidden', !note);
@@ -203,6 +205,19 @@ const App = (function () {
     }, Game.musicHooks);
   }
 
+  // ======================= SHARE THE GAME =================================
+  function shareGame() {
+    const url = location.origin + location.pathname;
+    const text = 'Can you crack the codes and escape? Play Code Hunt: Escape with me!';
+    if (navigator.share) {
+      navigator.share({ title: 'Code Hunt: Escape', text: text, url: url }).catch(function () { /* closed */ });
+      return;
+    }
+    const done = function () { Game.toast('🔗 Link copied — send it to your friends!'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + ' ' + url).then(done, function () { Game.toast(url); });
+    else Game.toast(url);
+  }
+
   // ======================= LIVES ==========================================
   function livesModal() {
     fillLives();
@@ -212,16 +227,18 @@ const App = (function () {
     const s = S();
     const full = s.lives >= Game.LIVES_MAX;
     const wait = Game.nextLifeIn();
-    $('lm-count').textContent = s.lives;
-    $('lm-title').textContent = s.lives <= 0 ? 'OUT OF LIVES' : full ? 'LIVES FULL' : 'LIVES';
-    $('lm-text').textContent = '';
-    $('lm-timer').textContent = full ? '' : (wait ? '❤️ +1 in ' + clock(wait) : '');
+    const inf = Game.unlimited();
+    $('lm-count').textContent = inf ? '∞' : s.lives;
+    $('lm-title').textContent = inf ? 'UNLIMITED LIVES' : s.lives <= 0 ? 'OUT OF LIVES' : full ? 'LIVES FULL' : 'LIVES';
+    $('lm-text').textContent = inf ? 'Losing a level costs no life right now.' : '';
+    $('lm-timer').textContent = inf ? '⏳ ' + clock(Game.unlimitedLeft()) + ' left' : full ? '' : (wait ? '❤️ +1 in ' + clock(wait) : '');
+    fillInfPasses();
     coinText($('lm-refill'), 'REFILL ❤️ · ' + Game.LIFE_REFILL_PRICE.toLocaleString() + ' 🪙');
     $('lm-refill').disabled = full || s.coins < Game.LIFE_REFILL_PRICE;
-    $('lm-refill').classList.toggle('hidden', full);
+    $('lm-refill').classList.toggle('hidden', full || inf);
     const short = $('lm-short');
     short.innerHTML = '';
-    if (!full && s.coins < Game.LIFE_REFILL_PRICE) {
+    if (!full && !inf && s.coins < Game.LIFE_REFILL_PRICE) {
       const need = document.createElement('span');
       coinText(need, 'You need ' + (Game.LIFE_REFILL_PRICE - s.coins).toLocaleString() + ' more 🪙  ');
       short.appendChild(need);
@@ -230,6 +247,31 @@ const App = (function () {
       go.onclick = function () { $('lives-modal').classList.add('hidden'); Game.close(); show('shop'); };
       short.appendChild(go);
     }
+  }
+  // unlimited-lives passes (won in daily rewards): switch one on
+  function fillInfPasses() {
+    const s = S(), box = $('lm-inf');
+    const have = Game.INF_PASSES.filter(function (m) { return s.infPasses[m] > 0; });
+    const key = have.map(function (m) { return m + 'x' + s.infPasses[m]; }).join(',');
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = '';
+    if (!have.length) return;
+    const lab = document.createElement('div'); lab.className = 'field-label'; lab.textContent = 'YOUR UNLIMITED LIVES';
+    box.appendChild(lab);
+    have.forEach(function (m) {
+      const b = document.createElement('button');
+      b.className = 'wide-btn inf-btn';
+      b.innerHTML = '<span>❤️∞ ' + m + ' MIN</span><b>×' + s.infPasses[m] + '</b><em>ACTIVATE</em>';
+      b.onclick = function () {
+        if (!Game.useInfPass(m)) return;
+        Sounds.play('hint'); buzz([30, 50, 30]);
+        Game.toast('❤️ ∞ Unlimited lives for ' + m + ' minutes!');
+        $('lives-modal').classList.add('hidden');
+        update(); Game.afterRefill();
+      };
+      box.appendChild(b);
+    });
   }
   function refill() {
     if (!Game.refillLives()) return;
@@ -256,18 +298,18 @@ const App = (function () {
   function fillDaily() {
     const d = Game.daily(), T = Game.DAILY_TARGETS, max = T[T.length - 1].levels;
     ladder($('dl-line'), max, d.wins, T.map(function (t, i) {
-      return { at: t.levels, pin: t.login ? '👋' : '', cap: t.login ? 'LOGIN' : '', label: '+' + t.coins + ' 🪙', state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
+      return { at: t.levels, pin: t.login ? '👋' : '', cap: t.login ? 'LOGIN' : t.inf ? '❤️∞ ' + t.inf + ' MIN' : '', label: '+' + t.coins + ' 🪙', state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
     }));
     $('dl-count').textContent = '🔓 ' + Math.min(d.wins, max) + '/' + max;
     $('dl-reset').textContent = untilMidnight();
     $('dl-claim').disabled = !Game.dailyReady();
   }
   function claimDaily() {
-    let got = 0;
-    Game.DAILY_TARGETS.forEach(function (t, i) { got += Game.claimDaily(i); });
+    let got = 0, inf = 0;
+    Game.DAILY_TARGETS.forEach(function (t, i) { const c = Game.claimDaily(i); got += c; if (c && t.inf) inf += t.inf; });
     if (!got) return;
     Sounds.play('correct'); buzz([30, 40, 30]);
-    Game.toast('+' + got + ' 🪙');
+    Game.toast('+' + got + ' 🪙' + (inf ? '  +❤️∞ ' + inf + ' min — tap the heart to use it' : ''));
     popCoins();
     update();
   }
@@ -548,6 +590,7 @@ const App = (function () {
       };
     });
     $('home-lives').onclick = livesModal;
+    $('share-btn').onclick = shareGame;
     // tapping the coins opens the shop (same as the shop tile at the bottom)
     $('home-coins').onclick = function () { document.querySelector('#nav [data-go="shop"]').click(); };
     $('pfp-btn').onclick = openProfile;
