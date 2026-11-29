@@ -277,6 +277,7 @@ const App = (function () {
     const s = S();
     avatarHTML($('pf-pic'), s.avatar);
     $('pf-name').value = s.name;
+    $('pf-code').textContent = s.code;
     $('pf-level').textContent = s.level;
     $('pf-stars').textContent = s.stars;
     $('pf-wins').textContent = s.wins;
@@ -560,10 +561,14 @@ const App = (function () {
     $('lm-refill').onclick = refill;
     $('lm-close').onclick = function () { $('lives-modal').classList.add('hidden'); };
     $('pf-name').addEventListener('change', saveName);
-    // after typing, put the page back where it was (some phones leave it shifted or zoomed)
-    $('pf-name').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); document.body.scrollTop = 0; }, 50); });
     $('pf-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { saveName(); $('pf-name').blur(); } });
-    $('pf-done').onclick = function () { saveName(); $('profile').classList.add('hidden'); update(); };
+    $('pf-copy').onclick = function () {
+      const code = S().code;
+      const ok = function () { Game.toast('User code copied: ' + code); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, function () { Game.toast('Your user code: ' + code); });
+      else Game.toast('Your user code: ' + code);
+    };
+    $('pf-done').onclick = function () { if (document.activeElement) document.activeElement.blur(); saveName(); $('profile').classList.add('hidden'); update(); };
     $('set-sfx').onclick = function () { Sounds.setSfx(!Sounds.sfxOn()); fillSettings(); };
     $('set-music').onclick = function () { Sounds.setMusic(!Sounds.musicOn()); fillSettings(); };
     $('set-vibe').onclick = function () { const s = S(); s.settings.vibrate = !s.settings.vibrate; Game.persist(); fillSettings(); buzz(30); };

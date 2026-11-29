@@ -66,7 +66,7 @@ const Board = (function () {
       seen[name.toLowerCase()] = 1;
       const open = (typeof AVATARS !== 'undefined' ? AVATARS : [{ lvl: 1 }]).map(function (a, k) { return a.lvl <= level ? k : -1; }).filter(function (k) { return k >= 0; });
       const id = (1690000000000 + Math.floor(r() * 4e10)).toString(36) + r().toString(36).slice(2, 8);
-      botList.push({ id: id, name: name, avatar: open[Math.floor(r() * open.length)] || 0, level: level,
+      botList.push({ id: id, code: userCode(seeded('code-' + id)), name: name, avatar: open[Math.floor(r() * open.length)] || 0, level: level,
                      stars: Math.round((level - 1) * (1.9 + r() * 0.9)), wins: level - 1, bot: true, seed: i });
     }
     return botList;
@@ -106,9 +106,9 @@ const Board = (function () {
   function push(s) {
     if (!on()) return;
     weekRoll(s);
-    const me = { name: s.name, avatar: s.avatar, level: s.level, stars: s.stars, wins: s.wins, at: Date.now(),
+    const me = { name: s.name, code: s.code, avatar: s.avatar, level: s.level, stars: s.stars, wins: s.wins, at: Date.now(),
                  wk: s.wk, ww: s.ww || 0, pwk: s.pwk || '', pww: s.pww || 0 };
-    const key = [me.name, me.avatar, me.level, me.stars, me.wk, me.ww].join('|');
+    const key = [me.name, me.code, me.avatar, me.level, me.stars, me.wk, me.ww].join('|');
     if (key === last) return;
     last = key;
     fetch(base() + '/players/' + encodeURIComponent(s.pid) + '.json', {
@@ -132,7 +132,7 @@ const Board = (function () {
   }
   function human(id, p) {
     p = p || {};
-    return { id: id, name: String(p.name || 'Player').slice(0, 16), avatar: +p.avatar || 0, level: +p.level || 1, stars: +p.stars || 0,
+    return { id: id, name: String(p.name || 'Player').slice(0, 16), code: String(p.code || ''), avatar: +p.avatar || 0, level: +p.level || 1, stars: +p.stars || 0,
              at: +p.at || 0, wk: p.wk || '', ww: +p.ww || 0, pwk: p.pwk || '', pww: +p.pww || 0 };
   }
   // real players first; computer players fill the places that are left
@@ -169,16 +169,16 @@ const Board = (function () {
     // a computer player in a race "finishes" at its finish time, not before
     const fin = +p.fin || 0;
     return { name: String(p.name || 'Player').slice(0, 16), avatar: +p.avatar || 0, tries: +p.tries || 99, ms: +p.ms || 0,
-             done: !!p.done && !(fin > Date.now()), paid: !!p.paid, fin: fin };
+             done: !!p.done && !(fin > Date.now()), paid: !!p.paid, fin: fin, set: !!p.set };
   };
 
-  // ---- friends: find a player by their exact username (not case sensitive) ----
-  function findByName(name, done) {
+  // ---- friends: find a player by their user code (usernames can be the same for many players) ----
+  function findByCode(code, done) {
     players(function (all) {
       if (all === null) { done(undefined); return; }
-      const want = String(name).trim().toLowerCase();
-      const id = Object.keys(all).filter(function (k) { return String((all[k] || {}).name || '').toLowerCase() === want; })[0];
-      done(id ? { id: id, name: all[id].name, avatar: +all[id].avatar || 0, level: +all[id].level || 1, stars: +all[id].stars || 0 } : null);
+      const want = String(code).replace(/\s+/g, '').toUpperCase();
+      const id = Object.keys(all).filter(function (k) { return String((all[k] || {}).code || '').toUpperCase() === want; })[0];
+      done(id ? { id: id, code: all[id].code, name: all[id].name, avatar: +all[id].avatar || 0, level: +all[id].level || 1, stars: +all[id].stars || 0 } : null);
     });
   }
   // everyone (real and computer players) as { id: entry }
@@ -235,7 +235,7 @@ const Board = (function () {
 
   return { on: on, push: push, load: load, weekly: weekly, dailyPush: dailyPush, dailyLoad: dailyLoad,
            raceCreate: raceCreate, raceCancel: raceCancel, raceGet: raceGet, raceSubmit: raceSubmit,
-           findByName: findByName, players: players, active: active, inbox: inbox, send: send, unsend: unsend,
+           findByCode: findByCode, players: players, active: active, inbox: inbox, send: send, unsend: unsend,
            bots: bots, isBot: isBot, bot: bot, seeded: seeded,
            weekKey: weekKey, lastWeekKey: lastWeekKey, weekEndsIn: weekEndsIn, weekRoll: weekRoll };
 })();

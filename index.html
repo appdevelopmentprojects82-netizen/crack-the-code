@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Code Hunt: Escape">
@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&display=swap">
   <link rel="preload" as="image" href="art/splash.jpg">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <div id="bg"></div>
@@ -49,7 +49,7 @@
 
     <div class="side-col left">
       <button id="dp-btn" class="side-btn round dp" aria-label="Daily puzzle"><span>📅</span><small>DAILY PUZZLE</small><i class="ready-dot">!</i></button>
-      <button id="race-btn" class="side-btn round race" aria-label="Race friends"><span>⚔️</span><small>RACE</small><i class="ready-dot">!</i></button>
+      <button id="race-btn" class="side-btn round race" aria-label="Match"><span>⚔️</span><small>MATCH</small><i class="ready-dot">!</i></button>
       <button id="daily-btn" class="side-btn round targets" aria-label="Daily rewards"><small>DAILY REWARDS</small><i class="ready-dot">!</i></button>
       <button id="friends-btn" class="side-btn round friends" aria-label="Friends"><span>👥</span><small>FRIENDS</small><i class="ready-dot">!</i></button>
     </div>
@@ -236,6 +236,8 @@
       <div class="pfp huge" id="pf-pic"></div>
       <label class="field-label" for="pf-name">USERNAME</label>
       <input id="pf-name" maxlength="16" autocomplete="off" spellcheck="false">
+      <div class="pf-code">USER CODE <b id="pf-code"></b> <button id="pf-copy" class="pf-copy" aria-label="Copy user code">COPY</button></div>
+      <div class="pf-code-note">Friends add you with this code</div>
       <div class="pf-stats">
         <div><b id="pf-level">1</b><span>LEVEL</span></div>
         <div><b id="pf-stars">0</b><span>STARS ⭐</span></div>
@@ -304,15 +306,15 @@
     </div>
   </div>
 
-  <script src="sounds.js?v=23"></script>
-  <script src="ads.js?v=23"></script>
-  <script src="account.js?v=23"></script>
-  <script src="shop.js?v=23"></script>
-  <script src="leaderboard.js?v=23"></script>
-  <script src="tour.js?v=23"></script>
-  <script src="quest.js?v=23"></script>
-  <script src="game.js?v=23"></script>
-  <script src="extras.js?v=23"></script>
-  <script src="app.js?v=23"></script>
+  <script src="sounds.js?v=26"></script>
+  <script src="ads.js?v=26"></script>
+  <script src="account.js?v=26"></script>
+  <script src="shop.js?v=26"></script>
+  <script src="leaderboard.js?v=26"></script>
+  <script src="tour.js?v=26"></script>
+  <script src="quest.js?v=26"></script>
+  <script src="game.js?v=26"></script>
+  <script src="extras.js?v=26"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>

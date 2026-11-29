@@ -1,8 +1,8 @@
 // Keeps the game working offline once it has been opened.
 // Change VERSION whenever you change a file, so phones fetch the new one.
-const VERSION = 'ctcm-23';
+const VERSION = 'ctcm-26';
 const FILES = [
-  './', 'index.html', 'style.css?v=23', 'sounds.js?v=23', 'ads.js?v=23', 'account.js?v=23', 'shop.js?v=23', 'leaderboard.js?v=23', 'tour.js?v=23', 'quest.js?v=23', 'game.js?v=23', 'extras.js?v=23', 'app.js?v=23',
+  './', 'index.html', 'style.css?v=26', 'sounds.js?v=26', 'ads.js?v=26', 'account.js?v=26', 'shop.js?v=26', 'leaderboard.js?v=26', 'tour.js?v=26', 'quest.js?v=26', 'game.js?v=26', 'extras.js?v=26', 'app.js?v=26',
   'manifest.json', 'art/splash.jpg', 'art/wood.jpg', 'art/coin.svg', 'art/fog.png', 'music/cipher-clock.mp3',
   'art/ui/chest.png', 'art/ui/coin.png', 'art/ui/daily.png', 'art/ui/free.png', 'art/ui/friends.png', 'art/ui/goals.png', 'art/ui/heart.png', 'art/ui/help.png',
   'art/ui/hint.png', 'art/ui/home.png', 'art/ui/leaderboard.png', 'art/ui/race.png', 'art/ui/settings.png', 'art/ui/shop.png', 'art/ui/targets.png', 'art/ui/wand.png',
@@ -21,6 +21,15 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   if (new URL(e.request.url).origin !== location.origin) return;   // online data (leaderboard, prices) is never cached
+  // the page itself: always try the newest copy first, so updates show up on the next open
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(function (r) {
+      const copy = r.clone();
+      caches.open(VERSION).then(function (c) { c.put('./', copy); });
+      return r;
+    }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('./'); }); }));
+    return;
+  }
   e.respondWith(caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }).then(function (hit) {
     return hit || fetch(e.request);
   }));

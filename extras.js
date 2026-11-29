@@ -28,7 +28,7 @@ const ACHIEVEMENTS = [
   { id: 'boss',    icon: '👑', title: 'Boss Slayer',      text: 'Defeat 5 bosses',                           goal: 5,   coins: 500,  value: function (s) { return s.stats.bosses; }, skin: 'gold' },
   { id: 'close',   icon: '😅', title: 'Nerves of Steel',  text: 'Win 10 levels on your last try',            goal: 10,  coins: 200,  value: function (s) { return s.stats.closeCalls; } },
   { id: 'daily',   icon: '📅', title: 'Daily Devotee',    text: 'Solve 7 daily puzzles',                     goal: 7,   coins: 300,  value: function (s) { return s.stats.dailies; } },
-  { id: 'race',    icon: '⚔️', title: 'Racer',            text: 'Win 3 races against friends',               goal: 3,   coins: 300,  value: function (s) { return s.stats.raceWins; }, skin: 'neon' },
+  { id: 'race',    icon: '⚔️', title: 'Racer',            text: 'Win 3 matches against friends',               goal: 3,   coins: 300,  value: function (s) { return s.stats.raceWins; }, skin: 'neon' },
   { id: 'chests',  icon: '🧰', title: 'Treasure Hunter',  text: 'Open 5 star chests',                        goal: 5,   coins: 300,  value: function (s) { return s.stats.chests; } },
   { id: 'streak',  icon: '🔥', title: 'Loyal Explorer',   text: 'Play 7 days in a row',                      goal: 7,   coins: 300,  value: function (s) { return s.stats.streakBest; } },
   { id: 'lvl50',   icon: '🗺️', title: 'Explorer',         text: 'Reach level 50',                            goal: 50,  coins: 250,  value: function (s) { return s.level; }, skin: 'forest' },
@@ -39,6 +39,8 @@ const ACHIEVEMENTS = [
 // RACE A RANDOM PLAYER: real players invited, and how long to wait before a computer player joins instead
 const RACE_RANDOM_INVITES = 5;
 const RACE_MATCH_SECONDS = 10;
+const BOT_WIN_CHANCE = 0.5;                 // a computer player beats you half the time
+const BOT_FINISH_MS = [3000, 7000];         // after you finish, the computer finishes this many ms later
 const SKINS = [
   { id: 'classic', name: 'Classic' }, { id: 'forest', name: 'Forest' }, { id: 'frost', name: 'Frost' },
   { id: 'gold', name: 'Gold' }, { id: 'neon', name: 'Neon' }, { id: 'royal', name: 'Royal' }
@@ -302,6 +304,7 @@ const Extras = (function () {
     const body = el('div', 'pcard');
     const pic = el('div', 'pfp huge'); App.avatar(pic, p.avatar); body.appendChild(pic);
     body.appendChild(el('div', 'race-vs', p.name));
+    if (p.code) body.appendChild(el('div', 'pc-code', 'USER CODE · ' + p.code));
     if (p.level) body.appendChild(el('div', 'dp-chips', '🏆 LEVEL ' + p.level + '   ⭐ ' + (p.stars || 0)));
     const fr = isFriend(p.id);
     sheet({ icon: '', title: fr ? 'FRIEND ✓' : 'PLAYER', body: body,
@@ -313,21 +316,23 @@ const Extras = (function () {
   let inboxCache = {};
   function openFriends() {
     const body = el('div', 'fr-box');
-    // add by exact username
-    body.appendChild(el('div', 'field-label', 'ADD A FRIEND BY USERNAME'));
+    // add by user code (shown in each player's profile)
+    body.appendChild(el('div', 'field-label', 'ADD A FRIEND BY USER CODE'));
     const row = el('div', 'fr-add');
     const input = document.createElement('input');
-    input.id = 'fr-name'; input.placeholder = 'Exact username'; input.maxLength = 16; input.autocomplete = 'off'; input.spellcheck = false;
+    input.id = 'fr-name'; input.placeholder = 'e.g. 1A2356C2'; input.maxLength = 8; input.autocomplete = 'off'; input.spellcheck = false;
+    input.autocapitalize = 'characters';
+    input.addEventListener('input', function () { input.value = input.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); });
     const go = el('button', 'fr-go', 'ADD');
     const msg = el('div', 'fr-msg');
     go.onclick = function () {
-      const name = input.value.trim();
-      if (name.length < 3) { msg.textContent = 'Type the full username'; return; }
-      if (name.toLowerCase() === S().name.toLowerCase()) { msg.textContent = 'That’s you! 😄'; return; }
+      const code = input.value.trim().toUpperCase();
+      if (code.length !== 8) { msg.textContent = 'A user code has 8 letters and numbers'; return; }
+      if (code === S().code) { msg.textContent = 'That’s your own code! 😄'; return; }
       msg.textContent = 'Searching…';
-      Board.findByName(name, function (p) {
+      Board.findByCode(code, function (p) {
         if (p === undefined) { msg.textContent = 'Offline — try again later'; return; }
-        if (!p) { msg.textContent = 'No player called “' + name + '”'; return; }
+        if (!p) { msg.textContent = 'No player has the code ' + code; return; }
         if (isFriend(p.id)) { msg.textContent = p.name + ' is already your friend'; return; }
         addFriend(p); openFriends();
       });
@@ -380,7 +385,7 @@ const Extras = (function () {
         const x = m[k], from = x.from || {};
         const r = el('div', 'fr-msgrow');
         const pic = el('div', 'pfp'); App.avatar(pic, from.avatar || 0); r.appendChild(pic);
-        const t = el('div', 'fr-text', x.type === 'race' ? '⚔️ ' + from.name + ' invited you to a race' : '👥 ' + from.name + ' added you as a friend');
+        const t = el('div', 'fr-text', x.type === 'race' ? '⚔️ ' + from.name + ' invited you to a match' : '👥 ' + from.name + ' added you as a friend');
         r.appendChild(t);
         const b = el('button', 'fr-act', x.type === 'race' ? 'JOIN' : isFriend(from.pid) ? 'OK' : 'ADD BACK');
         b.onclick = function () {
@@ -404,7 +409,7 @@ const Extras = (function () {
       $('race-btn').classList.toggle('ready', fresh.some(function (k) { return m[k].type === 'race'; }));
       if (announce && fresh.length) {
         const r = fresh.filter(function (k) { return m[k].type === 'race'; })[0];
-        Game.toast(r ? '⚔️ ' + m[r].from.name + ' invited you to a race!' : '👥 ' + m[fresh[0]].from.name + ' added you as a friend');
+        Game.toast(r ? '⚔️ ' + m[r].from.name + ' invited you to a match!' : '👥 ' + m[fresh[0]].from.name + ' added you as a friend');
       }
     });
   }
@@ -422,8 +427,8 @@ const Extras = (function () {
   function raceLink(id) { return location.origin + location.pathname + '?race=' + id; }
   function shareRace(id) {
     const url = raceLink(id);
-    const text = '⚔️ ' + S().name + ' challenged you to a Code Hunt race! ' + Game.RACE_FEE + ' coins to enter — the winner takes them all.';
-    if (navigator.share) { navigator.share({ title: 'Code Hunt race', text: text, url: url }).catch(function () { /* closed */ }); return; }
+    const text = '⚔️ ' + S().name + ' challenged you to a Code Hunt match! ' + Game.RACE_FEE + ' coins to enter — the winner takes them all.';
+    if (navigator.share) { navigator.share({ title: 'Code Hunt match', text: text, url: url }).catch(function () { /* closed */ }); return; }
     copy(url);
     window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank');
   }
@@ -448,7 +453,7 @@ const Extras = (function () {
     const inbox = el('div', 'fr-inbox'); body.appendChild(inbox); fillInbox(inbox);
     const ids = myRaces();
     if (ids.length) {
-      body.appendChild(el('div', 'field-label', 'YOUR RACES'));
+      body.appendChild(el('div', 'field-label', 'YOUR MATCHES'));
       const list = el('div', 'rank-list small');
       body.appendChild(list);
       ids.forEach(function (id) {
@@ -456,7 +461,7 @@ const Extras = (function () {
         r.onclick = function () { raceResult(id); };
         list.appendChild(r);
         Board.raceGet(id, function (race) {
-          if (!race) { r.textContent = '⚔️ Race ' + id.toUpperCase() + ' · offline'; return; }
+          if (!race) { r.textContent = '⚔️ Match ' + id.toUpperCase() + ' · offline'; return; }
           r.textContent = '⚔️ ' + raceTitle(race) + ' · ' + raceStatus(race).short;
         });
       });
@@ -464,14 +469,14 @@ const Extras = (function () {
     // two ways to race
     const pick = el('div', 'race-pick');
     const fr = el('button', 'race-opt friend');
-    fr.appendChild(artIcon('friends')); fr.appendChild(el('b', '', 'RACE A FRIEND')); fr.appendChild(el('small', '', 'Pick from your friends'));
+    fr.appendChild(artIcon('friends')); fr.appendChild(el('b', '', 'MATCH A FRIEND')); fr.appendChild(el('small', '', 'Pick from your friends'));
     fr.onclick = pickFriends;
     const rn = el('button', 'race-opt random');
-    rn.appendChild(artIcon('race')); rn.appendChild(el('b', '', 'FIND A MATCH')); rn.appendChild(el('small', '', 'Race a player now'));
+    rn.appendChild(artIcon('race')); rn.appendChild(el('b', '', 'FIND A MATCH')); rn.appendChild(el('small', '', 'Play a player now'));
     rn.onclick = randomMatch;
     pick.appendChild(fr); pick.appendChild(rn);
     body.insertBefore(pick, body.children[1]);
-    sheet({ icon: '⚔️', title: 'RACE', body: body });
+    sheet({ icon: '⚔️', title: 'MATCH', body: body });
   }
 
   // ---- race a random player: invite a few real players; if nobody joins in RACE_MATCH_SECONDS, a computer player does ----
@@ -509,7 +514,7 @@ const Extras = (function () {
     $('x-main').classList.add('hidden');
     Board.raceCreate(id, race, function (ok) {
       if (over) return;
-      if (!ok) { over = true; clearInterval(shuffle); closeSheet(); Game.toast('Could not start the race — check your internet'); return; }
+      if (!ok) { over = true; clearInterval(shuffle); closeSheet(); Game.toast('Could not start the match — check your internet'); return; }
       s.coins -= Game.RACE_FEE; Game.persist(); App.update();
       remember(id);
       // send the invite to a few real players who played lately
@@ -553,6 +558,31 @@ const Extras = (function () {
       m.onclick = function () { closeSheet(); App.playMode('race', id); };
     }
   }
+  // you finished a race against a computer player: decide its result now (50-50) and let it finish a few seconds later
+  const settledRaces = {};
+  function settleComputer(id, race, done) {
+    if (settledRaces[id]) { done(false); return; }
+    const mine = race.players.filter(function (p) { return p.id === S().pid; })[0];
+    const bots = race.players.filter(function (p) { return Board.isBot(p.id) && !p.set; });
+    if (!race.random || !mine || !mine.done || !bots.length) { done(false); return; }
+    const b = bots[0];
+    const iWin = mine.tries < 99 && Math.random() >= BOT_WIN_CHANCE;
+    const r = Math.random();
+    let tries, ms;
+    if (mine.tries >= 99) {                                    // you did not crack it: the computer did
+      tries = 3 + Math.floor(Math.random() * 3); ms = Math.round((40 + Math.random() * 80) * 1000);
+    } else if (iWin) {                                         // the computer needs more tries, or the same tries but slower
+      if (r < 0.6 || mine.tries >= 6) { tries = mine.tries; ms = Math.round(mine.ms * (1.15 + Math.random() * 0.6) + 2000); }
+      else { tries = mine.tries + 1; ms = Math.round(mine.ms * (0.7 + Math.random() * 0.8)); }
+    } else {                                                   // the computer needs fewer tries, or the same tries but faster
+      if (r < 0.6 || mine.tries <= 1) { tries = mine.tries; ms = Math.max(1, Math.min(mine.ms - 1, Math.round(mine.ms * (0.55 + Math.random() * 0.35)))); }
+      else { tries = mine.tries - 1; ms = Math.round(mine.ms * (0.8 + Math.random() * 0.6)); }
+    }
+    settledRaces[id] = true;
+    const wait = BOT_FINISH_MS[0] + Math.random() * (BOT_FINISH_MS[1] - BOT_FINISH_MS[0]);
+    Board.raceSubmit(id, b.id, { name: b.name, avatar: b.avatar, paid: true, done: true, tries: tries, ms: ms, fin: Date.now() + wait, set: true },
+      function (ok) { if (!ok) delete settledRaces[id]; done(!!ok); });
+  }
   // how a normal player does on a race code (tries; 99 = not cracked) and how long it takes
   function computerResult() {
     const r = Math.random();
@@ -587,7 +617,7 @@ const Extras = (function () {
         r.onclick = function () {
           if (chosen[id]) { delete chosen[id]; r.classList.remove('on'); }
           else if (Object.keys(chosen).length < max) { chosen[id] = 1; r.classList.add('on'); }
-          else Game.toast('Up to ' + Game.RACE_MAX + ' players in a race');
+          else Game.toast('Up to ' + Game.RACE_MAX + ' players in a match');
           upd();
         };
         list.appendChild(r);
@@ -597,8 +627,8 @@ const Extras = (function () {
     } else {
       body.appendChild(el('div', 'race-step', '👥 Add friends to invite them — or share a link after you start.'));
     }
-    sheet({ icon: '⚔️', title: 'NEW RACE', body: body,
-      main: { text: 'START RACE · ' + Game.RACE_FEE + ' 🪙', cls: 'green', action: function () { createRace(Object.keys(chosen)); } } });
+    sheet({ icon: '⚔️', title: 'NEW MATCH', body: body,
+      main: { text: 'START MATCH · ' + Game.RACE_FEE + ' 🪙', cls: 'green', action: function () { createRace(Object.keys(chosen)); } } });
   }
   function createRace(invited) {
     const s = S();
@@ -609,7 +639,7 @@ const Extras = (function () {
                    players: {} };
     race.players[s.pid] = { name: s.name, avatar: s.avatar, paid: true, done: false };
     Board.raceCreate(id, race, function (ok) {
-      if (!ok) { $('x-main').disabled = false; Game.toast('Could not start the race — check your internet'); return; }
+      if (!ok) { $('x-main').disabled = false; Game.toast('Could not start the match — check your internet'); return; }
       s.coins -= Game.RACE_FEE; Game.persist(); App.update();
       remember(id);
       invited.forEach(function (pid) { Board.send(pid, 'r_' + id, { type: 'race', race: id, day: race.day, from: me(), at: Date.now() }); });
@@ -620,26 +650,26 @@ const Extras = (function () {
       body.appendChild(link);
       const sh = el('button', 'wide-btn', '📤 SHARE LINK'); sh.onclick = function () { shareRace(id); };
       body.appendChild(sh);
-      body.appendChild(el('div', 'race-step', '⏳ The race ends at midnight — fewest tries wins the pot!'));
-      sheet({ icon: '⚔️', title: 'RACE STARTED', body: body,
+      body.appendChild(el('div', 'race-step', '⏳ The match ends at midnight — fewest tries wins the pot!'));
+      sheet({ icon: '⚔️', title: 'MATCH STARTED', body: body,
         main: { text: '▶ PLAY MY TURN', cls: 'green', action: function () { closeSheet(); App.playMode('race', id); } } });
     });
   }
   // invited / opened a link: pay the entry and play
   function joinRace(id) {
-    sheet({ icon: '⚔️', title: 'RACE', body: el('div', 'rank-wait', 'LOADING…') });
+    sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'LOADING…') });
     Board.raceGet(id, function (race) {
-      if (!race) { sheet({ icon: '⚔️', title: 'RACE', body: el('div', 'rank-wait', race === null ? 'THIS RACE WAS NOT FOUND' : 'OFFLINE — TRY AGAIN LATER') }); return; }
+      if (!race) { sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', race === null ? 'THIS MATCH WAS NOT FOUND' : 'OFFLINE — TRY AGAIN LATER') }); return; }
       remember(id);
       const mine = race.players.filter(function (p) { return p.id === S().pid; })[0];
       if (mine || raceStatus(race).final) { raceResult(id); return; }
-      if (race.players.length >= (race.max || Game.RACE_MAX)) { sheet({ icon: '⚔️', title: 'RACE FULL', body: el('div', 'rank-wait', 'THIS RACE ALREADY HAS ' + race.players.length + ' PLAYERS') }); return; }
+      if (race.players.length >= (race.max || Game.RACE_MAX)) { sheet({ icon: '⚔️', title: 'MATCH FULL', body: el('div', 'rank-wait', 'THIS MATCH ALREADY HAS ' + race.players.length + ' PLAYERS') }); return; }
       const fee = race.fee || 0;
       const body = el('div', 'race-box');
       body.appendChild(el('div', 'race-vs', '⚔️ ' + ((race.by && race.by.name) || 'A friend') + ' challenged you!'));
       body.appendChild(el('div', 'dp-chips', '🎟️ ' + fee + ' 🪙 ENTRY   🏆 POT NOW ' + pot(race) + ' 🪙   👥 ' + race.players.length + '/' + (race.max || Game.RACE_MAX)));
       const time = el('div', 'lad-reset'); body.appendChild(time);
-      sheet({ icon: '⚔️', title: 'RACE CHALLENGE', body: body,
+      sheet({ icon: '⚔️', title: 'MATCH CHALLENGE', body: body,
         tick: function () { time.textContent = '⏳ ENDS IN ' + fmtClock(untilUtcEnd()); },
         main: S().coins < fee ? { text: '🪙 BUY MORE COINS', action: function () { closeSheet(); App.goShop(); } }
           : { text: 'JOIN & PLAY · ' + fee + ' 🪙', cls: 'green', action: function () {
@@ -678,11 +708,17 @@ const Extras = (function () {
     return { short: short, mine: me1, final: final, winners: winners, won: won, share: winners.length ? Math.floor(pot(race) / winners.length) : 0 };
   }
   function raceResult(id) {
-    sheet({ icon: '⚔️', title: 'RACE', body: el('div', 'rank-wait', 'LOADING…') });
+    sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'LOADING…') });
     Board.raceGet(id, function (race) {
-      if (race === undefined) { sheet({ icon: '⚔️', title: 'RACE', body: el('div', 'rank-wait', 'OFFLINE — TRY AGAIN LATER') }); return; }
-      if (race === null) { sheet({ icon: '⚔️', title: 'RACE', body: el('div', 'rank-wait', 'THIS RACE WAS NOT FOUND') }); return; }
+      if (race === undefined) { sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'OFFLINE — TRY AGAIN LATER') }); return; }
+      if (race === null) { sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'THIS MATCH WAS NOT FOUND') }); return; }
       remember(id);
+      // against a computer player: once you have finished, it finishes a few seconds later
+      if (race.random && !race.settling && race.players.some(function (p) { return Board.isBot(p.id) && !p.set; }) &&
+          race.players.some(function (p) { return p.id === S().pid && p.done; })) {
+        settleComputer(id, race, function (ok) { if (ok && !$('x-modal').classList.contains('hidden')) raceResult(id); });
+        race.settling = true;
+      }
       const st = raceStatus(race);
       const body = el('div', 'race-box');
       body.appendChild(el('div', 'race-vs', raceTitle(race)));
@@ -711,7 +747,7 @@ const Extras = (function () {
             s.raceWon[id] = true; s.coins += st.share; Game.stat('raceWins'); Game.persist();
             closeSheet(); reward(st.share);
           } };
-        } else main = { text: '⚔️ NEW RACE', cls: 'green', action: pickFriends };
+        } else main = { text: '⚔️ NEW MATCH', cls: 'green', action: pickFriends };
         // invited friends who never joined before the race ended: invite them again to a new race
         const missing = race.random ? [] : (race.invited || []).filter(function (pid) { return !race.players.some(function (p) { return p.id === pid; }); });
         if (missing.length && race.by && race.by.pid === S().pid) {
@@ -723,7 +759,7 @@ const Extras = (function () {
           body.appendChild(again);
         }
       }
-      sheet({ icon: '⚔️', title: st.final ? 'RACE RESULT' : 'RACE', body: body, main: main,
+      sheet({ icon: '⚔️', title: st.final ? 'MATCH RESULT' : 'MATCH', body: body, main: main,
         tick: st.final ? null : function () { time.textContent = '⏳ ENDS IN ' + fmtClock(untilUtcEnd()); } });
       // someone is about to finish: show the result as soon as they do
       const soon = race.players.filter(function (p) { return !p.done && p.fin > Date.now(); }).map(function (p) { return p.fin; });
@@ -796,6 +832,7 @@ const Extras = (function () {
   else init();
 
   return { onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult,
+    settleRace: function (id) { Board.raceGet(id, function (race) { if (race) settleComputer(id, race, function () {}); }); },
            playerCard: playerCard, openFriends: openFriends, checkInbox: checkInbox,
            fillSkins: fillSkins, applySkin: applySkin, showStreak: showStreak, closeSheet: closeSheet };
 })();

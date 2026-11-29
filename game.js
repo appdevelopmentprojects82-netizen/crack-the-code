@@ -28,6 +28,9 @@ const LIVES_MAX        = 5;     // losing a level costs one life
 const LIFE_REFILL_PRICE = 1500; // coins to fill all lives again
 const LIFE_REGEN_MINUTES = 240; // one free life comes back every 4 hours (0 = never)
 const AD_COINS         = 100;   // coins for watching an ad from the home page or shop
+// USER CODE: 8 letters/digits (no I or O, they look like 1 and 0), e.g. 1A2356C2
+const USER_CODE_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+function userCode(rand) { let c = ''; for (let i = 0; i < 8; i++) c += USER_CODE_CHARS[Math.floor(rand() * USER_CODE_CHARS.length)]; return c; }
 // DAILY PUZZLE and RACE A FRIEND: same code for everyone, no hints, no lives used
 const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 100;
 const RACE_DIGITS  = 4, RACE_TRIES  = 6;
@@ -114,6 +117,7 @@ const Game = (function () {
     if (!s.settings) s.settings = { vibrate: true, notify: false };
     s.noAds = !!s.noAds;
     if (!s.pid) s.pid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // leaderboard id
+    if (!/^[0-9A-Z]{8}$/.test(s.code || '')) s.code = userCode(Math.random);              // the code friends use to find you
     if (!s.seen) s.seen = {};
     if (!s.stats) s.stats = {};
     if (!s.races) s.races = {};
@@ -324,7 +328,7 @@ const Game = (function () {
     const n = c.code.length;
     const v = view(c);
     theme();
-    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ RACE' : (c.boss ? '👑 BOSS ' : 'LEVEL ') + save.level;
+    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? '👑 BOSS ' : 'LEVEL ') + save.level;
     $('level').classList.toggle('boss', !!c.boss && mode === 'level');
     coinText($('coins'), '🪙 ' + save.coins);
     $('lives').textContent = save.lives;
@@ -720,7 +724,7 @@ const Game = (function () {
       store();
       const me = { name: save.name, avatar: save.avatar, tries: won ? c.guesses.length : 99, ms: c.ms || 0, done: true, paid: true };
       if (isDaily) { if (won) Board.dailyPush(c.day, save.pid, me); }
-      else Board.raceSubmit(id, save.pid, me);
+      else Board.raceSubmit(id, save.pid, me, function (ok) { if (ok && Extras.settleRace) Extras.settleRace(id); });
     }
     if (won) { Sounds.playWin(3000); buzz([40, 60, 40, 60, 120]); confetti(); } else { Sounds.play('wrong'); buzz([200, 80, 200]); }
     render();
@@ -784,7 +788,7 @@ const Game = (function () {
     { key: 'daily', when: function () { return mode === 'daily'; }, steps: function () { return [
       { el: '#level', title: 'DAILY PUZZLE 📅', text: 'Everyone gets the same code today. ' + DAILY_TRIES + ' tries, no hints — fewest tries wins the day!' }]; } },
     { key: 'race', when: function () { return mode === 'race'; }, steps: function () { return [
-      { el: '#level', title: 'RACE ⚔️', text: 'You and your friend crack the same code. Fewest tries wins — if it’s a tie, the faster one wins.' }]; } }
+      { el: '#level', title: 'MATCH ⚔️', text: 'You and your friend crack the same code. Fewest tries wins — if it’s a tie, the faster one wins.' }]; } }
   ];
   // shows the right instructions the first time something new appears
   function maybeTour() {
@@ -971,5 +975,29 @@ const Game = (function () {
 
 // Works offline and can be added to the home screen (only over https / localhost).
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(function () { /* not important */ });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { /* not important */ });
 }
+
+// ---- no zooming: phones zoom in when a text box is tapped and can stay zoomed afterwards ----
+(function () {
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) return;
+  const base = meta.getAttribute('content');
+  function typing() { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
+  function resetZoom() {
+    // changing the viewport tag makes the phone redo its zoom, back to 100%
+    meta.setAttribute('content', base.replace('initial-scale=1,', 'initial-scale=0.99,'));
+    setTimeout(function () {
+      meta.setAttribute('content', base);
+      window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+    }, 60);
+  }
+  document.addEventListener('focusout', function (e) {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(function () { if (!typing()) resetZoom(); }, 120);
+  });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });   // no pinch zoom on iPhone
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () {
+    if (window.visualViewport.scale > 1.01 && !typing()) resetZoom();
+  });
+  window.addEventListener('pageshow', function () { if (window.visualViewport && window.visualViewport.scale > 1.01) resetZoom(); });
+})();

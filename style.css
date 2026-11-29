@@ -1001,3 +1001,14 @@ input, textarea, select { font-size: 16px !important; }
 #board.with-tools #tools { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 #daily .lad-track + .lad-mark .lad-prize { transform: translateX(6px); }
 .lad-cap { font-size: 10px; font-weight: 900; letter-spacing: 1px; color: #ffd84a; margin-top: 3px; white-space: nowrap; }
+
+/* ===== UPDATE 12: square profile frames; user code in the profile ===== */
+.pfp { border-radius: 18% !important; }
+.pf-code { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 2px;
+  font-size: 11px; font-weight: 900; letter-spacing: 2px; color: var(--muted); }
+.pf-code b { font-size: 18px; letter-spacing: 3px; color: var(--accent); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pf-copy { background: rgba(255,216,74,.15); border: 1px solid rgba(255,216,74,.6); color: var(--accent); border-radius: 8px;
+  padding: 4px 9px; font-size: 11px; font-weight: 900; letter-spacing: 1px; }
+.pf-code-note { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.pc-code { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: var(--accent); margin: -2px 0 8px; }
+#fr-name { text-transform: uppercase; letter-spacing: 2px; }
