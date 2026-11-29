@@ -39,7 +39,8 @@ const Board = (function () {
     try { u = localStorage.getItem('ctcm-lb-url') || u; } catch (e) { /* ignore */ }   // testing override
     return u.replace(/\/+$/, '');
   }
-  function on() { return !!base() && !!window.fetch; }
+  // with the game server on, the old open leaderboard is not used (server boards come in phase 3)
+  function on() { return !(typeof Server !== 'undefined' && Server.on) && !!base() && !!window.fetch; }
 
   // ======================= COMPUTER PLAYERS ================================
   // a fixed random number maker: the same seed always gives the same numbers

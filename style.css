@@ -1066,3 +1066,6 @@ input, textarea, select { font-size: 16px !important; }
 #board.with-tools + #keypad { width: calc(100% - 54px); }
 #keypad button, body[data-skin] #keypad button { height: min(60px, 7.4dvh); font-size: 26px; border-radius: 12px; }
 @media (max-height: 700px) { #keypad button, body[data-skin] #keypad button { height: 6.3dvh; } }
+
+/* no connection to the game server: sits above everything */
+#net-screen.modal { z-index: 200; }     /* above every pop-up and the loading screen */

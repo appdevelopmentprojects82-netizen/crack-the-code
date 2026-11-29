@@ -274,6 +274,16 @@
   </div>
 
   <!-- messages (purchases, restore...) -->
+  <!-- shown when the game server can't be reached (the game is online only) -->
+  <div id="net-screen" class="modal hidden net-screen">
+    <div class="card">
+      <div class="m-big">📶</div>
+      <div class="sheet-title">CONNECT TO THE INTERNET TO PLAY</div>
+      <div class="shop-text">Code Hunt: Escape keeps your coins and progress safe online. Check your connection and try again.</div>
+      <button id="net-retry" class="big-btn">TRY AGAIN</button>
+    </div>
+  </div>
+
   <div id="notice" class="modal hidden">
     <div class="card">
       <div class="m-big" id="nt-icon"></div>
@@ -315,6 +325,7 @@
   <script src="ads.js?v=31"></script>
   <script src="account.js?v=31"></script>
   <script src="shop.js?v=31"></script>
+  <script src="server.js?v=31"></script>
   <script src="leaderboard.js?v=31"></script>
   <script src="tour.js?v=31"></script>
   <script src="quest.js?v=31"></script>

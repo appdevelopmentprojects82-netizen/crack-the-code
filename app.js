@@ -47,7 +47,7 @@ const App = (function () {
       const target = Math.min(byTime, (loaded + 0.5) / files.length);
       shown += (target - shown) * 0.25;
       bar.style.width = Math.round(shown * 100) + '%';
-      if (loaded >= files.length && byTime >= 1) {
+      if (loaded >= files.length && byTime >= 1 && Game.ready()) {     // with the server: also wait for this player's state
         clearInterval(tick);
         bar.style.width = '100%';
         $('load-text').textContent = 'READY!';
@@ -176,6 +176,7 @@ const App = (function () {
   }
   function untilMidnight() {
     const now = new Date();
+    if (Game.srv) return '⏳ ' + clock(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now);   // server: resets at 00:00 UTC
     return '⏳ ' + clock(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now);
   }
   function popCoins() {
@@ -195,6 +196,7 @@ const App = (function () {
     b.textContent = a.count >= max ? '✓ ALL DONE TODAY' : '🎬 WATCH AD';
   }
   function watchAdForCoins() {
+    if (Game.srv) { Game.adsSoon(); return; }
     Ads.reward(function (watched) {
       if (!watched) { Game.toast('No ad available right now — try again later'); return; }
       const got = Game.adWatched();
@@ -264,17 +266,25 @@ const App = (function () {
       b.className = 'wide-btn inf-btn';
       b.innerHTML = '<span>❤️∞ ' + m + ' MIN</span><b>×' + s.infPasses[m] + '</b><em>ACTIVATE</em>';
       b.onclick = function () {
+        const done = function () {
+          Sounds.play('hint'); buzz([30, 50, 30]);
+          Game.toast('❤️ ∞ Unlimited lives for ' + m + ' minutes!');
+          $('lives-modal').classList.add('hidden');
+          update(); Game.afterRefill();
+        };
+        if (Game.srv) { Game.useInfPass(m, done); return; }      // the server answers, then done()
         if (!Game.useInfPass(m)) return;
-        Sounds.play('hint'); buzz([30, 50, 30]);
-        Game.toast('❤️ ∞ Unlimited lives for ' + m + ' minutes!');
-        $('lives-modal').classList.add('hidden');
-        update(); Game.afterRefill();
+        done();
       };
       box.appendChild(b);
     });
   }
   function refill() {
+    if (Game.srv) { $('lm-refill').disabled = true; Game.refillLives(refilled); return; }
     if (!Game.refillLives()) return;
+    refilled();
+  }
+  function refilled() {
     Sounds.play('hint');
     buzz([30, 50, 30]);
     $('lives-modal').classList.add('hidden');
@@ -305,9 +315,13 @@ const App = (function () {
     $('dl-claim').disabled = !Game.dailyReady();
   }
   function claimDaily() {
+    if (Game.srv) { $('dl-claim').disabled = true; Game.claimDailyAll(claimedDaily); return; }
     let got = 0, inf = 0;
     Game.DAILY_TARGETS.forEach(function (t, i) { const c = Game.claimDaily(i); got += c; if (c && t.inf) inf += t.inf; });
-    if (!got) return;
+    claimedDaily(got, inf);
+  }
+  function claimedDaily(got, inf) {
+    if (!got) { update(); return; }
     Sounds.play('correct'); buzz([30, 40, 30]);
     Game.toast('+' + got + ' 🪙' + (inf ? '  +❤️∞ ' + inf + ' min — tap the heart to use it' : ''));
     popCoins();
@@ -336,7 +350,13 @@ const App = (function () {
         b.onclick = function () { Game.toast('Unlocks at level ' + a.lvl); };
       } else {
         if (i === s.avatar) b.classList.add('chosen');
-        b.onclick = function () { s.avatar = i; Game.persist(); buzz(15); openProfile(); update(); Board.push(s); };
+        b.onclick = function () {
+          if (Game.srv) {                       // the server checks the character is unlocked
+            Server.call('profile-set', { name: s.name, avatar: i }).then(function (r) { Game.applyView(r.view, true); buzz(15); openProfile(); update(); }, function (e) { Game.failed(e); });
+            return;
+          }
+          s.avatar = i; Game.persist(); buzz(15); openProfile(); update(); Board.push(s);
+        };
       }
       grid.appendChild(b);
     });
@@ -347,6 +367,14 @@ const App = (function () {
   function saveName() {
     const s = S();
     const clean = $('pf-name').value.replace(/[^\p{L}\p{N}_ .-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (Game.srv) {                             // the server checks the name, then it is shown
+      $('pf-name').value = s.name;
+      if (clean.length < 3 || clean === s.name) return;
+      $('pf-name').value = clean;
+      Server.call('profile-set', { name: clean, avatar: s.avatar }).then(function (r) { Game.applyView(r.view, true); $('pf-name').value = S().name; update(); },
+        function (e) { $('pf-name').value = S().name; Game.failed(e); });
+      return;
+    }
     if (clean.length >= 3) s.name = clean;
     $('pf-name').value = s.name;
     Game.persist();
@@ -389,7 +417,7 @@ const App = (function () {
   function restore() {
     Pay.restore(function (items, msg) {
       const s = S();
-      if (items.indexOf('remove_ads') >= 0 && !s.noAds) { s.noAds = true; Game.persist(); }
+      if (items.indexOf('remove_ads') >= 0 && !s.noAds && !Game.srv) { s.noAds = true; Game.persist(); }   // server: verified purchases only (phase 4)
       notice('🔄', 'RESTORE PURCHASES', s.noAds ? 'Remove ads is active. ' + msg : msg);
     });
   }
@@ -457,6 +485,7 @@ const App = (function () {
     });
   }
   function buy(p) {
+    if (Game.srv) { notice('🛒', 'COMING SOON', 'Purchases will be checked with the App Store / Google Play before anything is added.'); return; }
     Pay.buy(p, function (ok, msg) {
       if (!ok) { notice('🛒', 'COMING SOON', msg); return; }
       const s = S();

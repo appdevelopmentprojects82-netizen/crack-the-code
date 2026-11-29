@@ -92,7 +92,7 @@ const Extras = (function () {
   function closeSheet() { $('x-modal').classList.add('hidden'); clearInterval(sheetTick); }
 
   // ======================= LOGIN STREAK ===================================
-  function dayBefore() { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function dayBefore() { return Game.yesterday(); }        // UTC days when the server is on
   function streakDue() {
     const s = S(), st = s.streak || {};
     if (st.claimed === Game.today()) return 0;
@@ -117,6 +117,13 @@ const Extras = (function () {
   function claimStreak(day) {
     const s = S(), st = s.streak || {};
     if (st.claimed === Game.today()) return;
+    if (Game.srv) {
+      $('x-main').disabled = true;
+      Server.call('rewards-streak').then(function (r) {
+        Game.applyView(r.view, true); closeSheet(); reward(r.result.coins, r.result.elims ? ' +1 🪄' : '');
+      }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+      return;
+    }
     const r = STREAK_REWARDS[day - 1];
     const run = st.last === dayBefore() ? (st.run || 0) + 1 : 1;
     s.streak = { last: Game.today(), day: day, claimed: Game.today(), run: run };
@@ -147,12 +154,22 @@ const Extras = (function () {
   function openChest(chest, body) {
     const s = S();
     if (s.chestStars < CHEST_STARS) return;
+    if (Game.srv) {                     // the server rolls the prize
+      $('x-main').disabled = true;
+      Server.call('rewards-chest').then(function (r) {
+        Game.applyView(r.view, true); chestOpened(chest, body, r.result.coins, r.result.hint, r.result.elim);
+      }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+      return;
+    }
     s.chestStars -= CHEST_STARS;
     const coins = Math.round((CHEST_COINS[0] + Math.random() * (CHEST_COINS[1] - CHEST_COINS[0])) / 10) * 10;
     const hint = Math.random() < CHEST_HINT_CHANCE, elim = Math.random() < CHEST_ELIM_CHANCE;
     s.coins += coins; if (hint) s.hints++; if (elim) s.elims++;
     Game.stat('chests');
     Game.persist();
+    chestOpened(chest, body, coins, hint, elim);
+  }
+  function chestOpened(chest, body, coins, hint, elim) {
     chest.classList.add('opening');
     Sounds.play('hint'); App.buzz([40, 60, 40, 60, 120]);
     $('x-main').disabled = true;
@@ -207,6 +224,12 @@ const Extras = (function () {
   function claimAch(a) {
     const s = S();
     if (!achState(a).ready) return;
+    if (Game.srv) {
+      Server.call('rewards-achievement', { id: a.id }).then(function (r) {
+        Game.applyView(r.view, true); reward(r.result.coins, a.skin ? ' · ' + skinName(a.skin) + ' style unlocked!' : ''); openAchievements();
+      }, function (e) { Game.failed(e); });
+      return;
+    }
     s.achv[a.id] = true;
     s.coins += a.coins;
     Game.persist();
@@ -814,6 +837,7 @@ const Extras = (function () {
   // after the loading screen: race link first, then a weekly prize, otherwise the daily streak
   function onStart() {
     applySkin();
+    if (Game.srv) { setTimeout(showStreak, 300); return; }   // links, weekly prizes and the inbox move to the server in phase 3
     if (!joinFromLink()) setTimeout(function () { weeklyCheck(function (shown) { if (!shown) showStreak(); }); }, 300);
     checkInbox(true);
     setInterval(function () { if (!document.hidden) checkInbox(false); }, 60000);
@@ -822,9 +846,10 @@ const Extras = (function () {
   function init() {
     // the x: close, and tell the window if it wants to know (e.g. stop looking for a race opponent)
     $('x-close').onclick = function () { const f = sheetOnClose; sheetOnClose = null; closeSheet(); if (f) f(); };
-    $('dp-btn').onclick = dailyBoard;
-    $('race-btn').onclick = openRaces;
-    $('friends-btn').onclick = openFriends;
+    // with the server on, the daily puzzle, matches and friends come in phase 3
+    $('dp-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else dailyBoard(); };
+    $('race-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else openRaces(); };
+    $('friends-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else openFriends(); };
     $('chest-btn').onclick = openChestScreen;
     $('ach-btn').onclick = openAchievements;
   }

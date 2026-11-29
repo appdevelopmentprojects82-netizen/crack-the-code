@@ -103,10 +103,14 @@ const Game = (function () {
   }
 
   // ======================= SAVED PROGRESS =================================
+  // SRV: the game server is on (server.js). Then coins, items, lives, levels and
+  // rewards come from the server; this save is only a copy of what it last sent.
+  const SRV = typeof Server !== 'undefined' && Server.on;
+  const KEY = SRV ? SAVE_KEY + '-srv' : SAVE_KEY;          // the phone-only save is left untouched
   let save = load();
   function load() {
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { /* ignore */ }
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* ignore */ }
     if (!s || !(s.level >= 1)) s = { level: 1, stars: 0, cur: null, seenHelp: false };
     if (typeof s.coins !== 'number') { s.coins = START_COINS; s.hints = 0; }   // the old free hints are gone
     if (typeof s.hints !== 'number') s.hints = 0;
@@ -147,8 +151,87 @@ const Game = (function () {
                'Ninja', 'Wizard', 'Rider', 'Hunter', 'Spark', 'Comet', 'Cracker'];
     return a[Math.floor(r() * a.length)] + b[Math.floor(r() * b.length)] + Math.floor(100 + r() * 900);
   }
-  function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+  function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
   function stat(k, n) { save.stats[k] = (save.stats[k] || 0) + (n === undefined ? 1 : n); }
+
+  // ======================= SERVER COPY ====================================
+  // puts what the server sent into the save. keepCur: leave the level on screen
+  // as it is (the next level is put in after the win pop-up closes).
+  function applyView(v, keepCur) {
+    if (!v) return;
+    const now = Date.now();
+    save.coins = v.coins; save.hints = v.hints; save.elims = v.elims;
+    save.lives = v.lives;
+    save.lifeAt = v.nextLifeIn ? now + v.nextLifeIn - LIFE_MS : null;
+    save.infUntil = v.infLeft ? now + v.infLeft : 0;
+    save.infPasses = v.infPasses || {};
+    save.level = v.level; save.stars = v.stars; save.wins = v.wins; save.chestStars = v.chestStars;
+    Object.assign(save.stats, v.stats || {});
+    save.achv = v.achv || {};
+    save.noAds = !!v.noAds;
+    const d = v.daily || {}, claimed = [];
+    Object.keys(d.claimed || {}).forEach(function (k) { if (d.claimed[k]) claimed[+k] = true; });
+    save.daily = { day: d.day, wins: d.wins || 0, claimed: claimed, v2: true };
+    save.streak = v.streak || {};
+    if (v.profile && v.profile.name) { save.name = v.profile.name; save.avatar = v.profile.avatar || 0; }
+    if (!keepCur) setCur(v.cur);
+    store();
+  }
+  // the level as the server shows it: digits only where the player has seen them,
+  // and every guess with its colour already worked out (veiled/frozen/fogged included)
+  function setCur(p) {
+    if (!p || p.mode !== 'level') { save.cur = null; return; }
+    const old = save.cur;
+    const same = old && old.srv && old.level === p.level && !p.done && old.guesses.length === p.rows.length;
+    const elim = p.elim || [];
+    save.cur = {
+      srv: true, level: p.level, code: p.code || p.digits,
+      guesses: p.rows.map(function (r) { return r.map(function (x) { return x.d; }); }),
+      kinds: p.rows.map(function (r) { return r.map(function (x) { return x.k; }); }),
+      revealed: p.revealed || [], locks: p.locks || {}, extra: p.extra || 0, base: p.base, extras: !!p.extras,
+      elim: elim, entry: same ? (old.entry || []).filter(function (d) { return elim.indexOf(d) < 0; }) : [],
+      done: p.done || '', boss: !!p.boss, collected: !!p.collected, stars: p.stars || 0, ms: p.ms || 0,
+      open: p.open || {}, known: p.known || {}, webHave: p.webHave || 0, paid: true,
+      startedAt: Date.now() - (p.clock || 0), pausedAt: p.paused ? Date.now() : undefined
+    };
+    if (playing && mode === 'level') entry = save.cur.entry.slice();
+  }
+  // a call that went wrong: no internet -> the connect screen (server.js); otherwise a short message
+  const SAY = {
+    'not-enough-coins': 'Not enough coins', 'no-lives': 'You are out of lives!', 'no-hints': 'No hints left',
+    'no-eliminates': 'No eliminates left', 'none-left': 'All the wrong digits are already gone!',
+    'one-digit-left': 'Only one digit left — you can do it!', 'lives-full': 'Your lives are already full',
+    'already-claimed': 'Already claimed', 'not-reached': 'Not reached yet', 'slow-down': 'Slow down a little!',
+    'bad-name': 'Names can use letters A–Z, numbers, spaces and _ . -', 'name-not-allowed': 'Please choose another name',
+    'avatar-locked': 'That character is still locked', 'restricted': 'This account is under review — contact support'
+  };
+  function failed(e, after) {
+    if (e && e.offline) { Server.offline(function () { return Server.call('game-sync').then(function (r) { applyView(r.view); if (playing) render(); if (typeof App !== 'undefined') App.update(); }); }); }
+    else if (e && e.code === 'too-fast') shake($('grid'));
+    else if (e && e.code === 'no-lives') App.livesModal();
+    else {
+      toast(SAY[e && e.code] || 'Something went wrong — please try again');
+      Server.call('game-sync', {}, { quiet: true }).then(function (r) { applyView(r.view); if (playing) render(); if (typeof App !== 'undefined') App.update(); }, function () { /* ignore */ });
+    }
+    if (after) after();
+  }
+  // ad rewards (double coins, free hints, extra try by ad, watch & earn) wait for
+  // verified ads (AdMob server-side verification, phase 4)
+  function adsSoon() { toast('🎬 Ad rewards are coming soon'); }
+  // connect, sign in and get this player's state (the loading screen waits for it)
+  let ready = !SRV;
+  function connect() {
+    return Server.call('game-sync').then(function (r) {
+      applyView(r.view);
+      ready = true;
+      if (!(r.view.profile && r.view.profile.name)) {      // a new player: send the name made on this phone
+        Server.call('profile-set', { name: save.name, avatar: 0 }, { quiet: true }).then(function (p) { applyView(p.view, true); }, function () { /* keeps the default */ });
+      }
+    }, function (e) {
+      Server.offline(connect);
+      throw e;
+    });
+  }
 
   // ======================= LIVES ==========================================
   const LIFE_MS = LIFE_REGEN_MINUTES * 60000;
@@ -169,8 +252,13 @@ const Game = (function () {
   function unlimited() { return (save.infUntil || 0) > Date.now(); }
   function unlimitedLeft() { return Math.max(0, (save.infUntil || 0) - Date.now()); }
   function canPlay() { return save.lives > 0 || unlimited(); }
-  function useInfPass(min) {
+  // done(ok) is called when it has worked (the server version answers later)
+  function useInfPass(min, done) {
     if (!(save.infPasses[min] > 0)) return false;
+    if (SRV) {
+      Server.call('lives-pass', { minutes: min }).then(function (r) { applyView(r.view, true); if (done) done(true); }, function (e) { failed(e); });
+      return true;
+    }
     save.infPasses[min]--;
     save.infUntil = Math.max(Date.now(), save.infUntil || 0) + min * 60000;   // adds on if one is already running
     store();
@@ -182,8 +270,12 @@ const Game = (function () {
     save.lives = Math.max(0, save.lives - 1);
     store();
   }
-  function refillLives() {
+  function refillLives(done) {
     if (save.coins < LIFE_REFILL_PRICE) return false;
+    if (SRV) {
+      Server.call('lives-refill').then(function (r) { applyView(r.view, true); if (done) done(true); }, function (e) { failed(e); });
+      return true;
+    }
     save.coins -= LIFE_REFILL_PRICE;
     save.lives = LIVES_MAX; save.lifeAt = null;
     store();
@@ -191,11 +283,30 @@ const Game = (function () {
   }
 
   // ======================= DAILY TARGETS / WATCH & EARN ===================
-  function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  // with the server, every day-based reward uses the UTC day (the server's clock)
+  function today() { if (SRV) return utcDay(); const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function yesterday() {
+    if (SRV) return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
   function utcDay() { return new Date().toISOString().slice(0, 10); }     // the same day for everyone
   function daily() {
+    if (SRV) return save.daily && save.daily.day === utcDay() ? save.daily : { day: utcDay(), wins: 0, claimed: [], v2: true };
     if (!save.daily || save.daily.day !== today() || !save.daily.v2) { save.daily = { day: today(), wins: save.daily && save.daily.day === today() ? save.daily.wins : 0, claimed: [], v2: true }; store(); }
     return save.daily;
+  }
+  // server: claims every reached daily target, one call each; done(coins, infMinutes)
+  function claimDailyAll(done) {
+    const d = daily(), todo = [];
+    DAILY_TARGETS.forEach(function (t, i) { if (!d.claimed[i] && d.wins >= t.levels) todo.push(i); });
+    let got = 0, inf = 0;
+    (function nextOne() {
+      if (!todo.length) { done(got, inf); return; }
+      const i = todo.shift();
+      Server.call('rewards-daily', { index: i }).then(function (r) {
+        applyView(r.view, true); got += r.result.coins; inf += r.result.inf || 0; nextOne();
+      }, function (e) { if (e.code === 'already-claimed' || e.code === 'not-reached') nextOne(); else { failed(e); done(got, inf); } });
+    })();
   }
   function dailyReady() {
     const d = daily();
@@ -243,6 +354,7 @@ const Game = (function () {
              done: '', paid: false, collected: false };
   }
   function newPuzzle() {
+    if (SRV) return;                   // the server makes every level (level-start / level-collect)
     const n = digitsForLevel(save.level);
     const p = Quest.plan(save.level);
     save.cur = blank(shuffle(range(10)).slice(0, n), p.boss ? BOSS_TRIES : MAX_TRIES, true);
@@ -293,6 +405,10 @@ const Game = (function () {
   function webNeed(c) { return Math.min(WEB_BREAKS_AFTER, c.code.length - 1); }
   function iceHidden(c, r, i) { return c.locks.ice === i && r % 2 === 0; }      // 1st, 3rd, 5th guess
   function view(c) {
+    if (c.srv) {                       // the server has worked this out (it alone knows the code)
+      const t = {}; c.revealed.forEach(function (i) { t[i] = true; });
+      return { open: c.open, known: c.known, told: t, webHave: c.webHave };
+    }
     const n = c.code.length, L = c.locks;
     const told = {};
     c.revealed.forEach(function (i) { told[i] = true; });
@@ -428,14 +544,14 @@ const Game = (function () {
         continue;
       }
       const g = c.guesses[r];
-      const m = g ? marks(g, c.code) : null;
+      const m = g ? (c.srv ? c.kinds[r] : marks(g, c.code)) : null;
       for (let i = 0; i < n; i++) {
         const cell = document.createElement('div');
         cell.className = 'cell';
         if (g) {
           cell.textContent = g[i];
           let k = m[i];
-          if (!c.done) {
+          if (!c.done && !c.srv) {
             if (!v.open[i]) k = 'veiled';
             else if (iceHidden(c, r, i)) k = 'frozen';
             else if (L.fog === i && k !== 'hit') k = 'fogged';
@@ -498,6 +614,7 @@ const Game = (function () {
     if (busy || c.done) return;
     if (c.guesses.length >= allowed(c)) { offerExtra(true); return; }
     if (entry.length !== c.code.length) { shake($('grid')); buzz(60); return; }
+    if (c.srv) { srvSubmit(); return; }
     c.guesses.push(entry.slice());
     flipRow = c.guesses.length - 1;
     const m = marks(entry, c.code);
@@ -526,6 +643,39 @@ const Game = (function () {
       }
     }, c.code.length * 120 + 450);
   }
+  // the same, checked by the server: it sends back the colours, a win or a loss
+  function srvSubmit() {
+    const guess = entry.slice();
+    busy = true;
+    Server.call('level-guess', { digits: guess }).then(function (r) {
+      const keepLocks = wasOpen;
+      entry = [];
+      if (save.cur) save.cur.entry = [];
+      applyView(r.view);
+      const c = save.cur;
+      entry = [];
+      flipRow = c.guesses.length - 1;
+      if (c.done === 'won') {           // the server counted the win once; the app only celebrates it
+        const d = daily();
+        if (DAILY_TARGETS.some(function (t) { return t.levels === d.wins; })) setTimeout(function () { toast('🎯 Daily target reached!'); }, 900);
+        if (typeof App !== 'undefined' && App.onWin) App.onWin();
+      }
+      render();
+      wasOpen = keepLocks;
+      const kinds = c.kinds[c.guesses.length - 1] || [];
+      setTimeout(function () {
+        busy = false;
+        flipRow = -1;
+        if (c.done === 'won') win();
+        else if (c.done === 'lost') lose();
+        else if (r.result.outOfTries) { Sounds.play('wrong'); buzz([20, 60, 20]); render(); offerExtra(true); }
+        else {
+          const sawHit = kinds.some(function (k) { return k === 'hit'; });   // only shown when that box is open and not frozen
+          Sounds.play(sawHit ? 'correct' : 'wrong'); buzz(sawHit ? 25 : [20, 60, 20]); render();
+        }
+      }, c.code.length * 120 + 450);
+    }, function (e) { busy = false; failed(e); render(); });
+  }
 
   // ---- hints: each one shows one correct digit in its place ----
   function hint() {
@@ -535,6 +685,17 @@ const Game = (function () {
     const v = view(c);
     const unknown = range(c.code.length).filter(function (i) { return !v.known[i]; });
     if (unknown.length <= 1) { toast('Only one digit left — you can do it!'); return; }
+    if (c.srv) {
+      busy = true;
+      Server.call('level-hint').then(function (r) {
+        busy = false;
+        applyView(r.view);
+        Sounds.play('hint');
+        toast('💡 Box ' + (r.result.box + 1) + ' is ' + r.result.digit);
+        render();
+      }, function (e) { busy = false; failed(e); });
+      return;
+    }
     const openOnes = unknown.filter(function (i) { return v.open[i]; });
     const i = pick(openOnes.length ? openOnes : unknown);      // locked boxes last
     save.hints--;
@@ -555,6 +716,14 @@ const Game = (function () {
   }
   function buyHints() {
     if (save.coins < HINT_PACK_PRICE) return;
+    if (SRV) {
+      $('shop-buy').disabled = true;
+      Server.call('shop-hints').then(function (r) {
+        applyView(r.view, mode !== 'level');
+        $('shop').classList.add('hidden'); Sounds.play('hint'); toast('+' + HINT_PACK_SIZE + ' hints!'); render();
+      }, function (e) { $('shop-buy').disabled = false; failed(e); });
+      return;
+    }
     save.coins -= HINT_PACK_PRICE;
     save.hints += HINT_PACK_SIZE;
     store();
@@ -566,6 +735,7 @@ const Game = (function () {
   // watch an ad (1 minute) for one free hint or eliminate
   function toolByAd(modal, give) {
     $(modal).classList.add('hidden');
+    if (SRV) { adsSoon(); return; }
     Ads.reward(function (watched) {
       if (!watched) { toast('No ad available right now'); return; }
       give(); store();
@@ -576,10 +746,12 @@ const Game = (function () {
 
   // ---- eliminate: takes 3 digits that are NOT in the code off the keypad ----
   function elimLeft(c) { return range(10).filter(function (d) { return c.code.indexOf(d) < 0 && c.elim.indexOf(d) < 0; }); }
+  // how many wrong digits are still on the keypad (the code never repeats a digit)
+  function elimCount(c) { return c.srv ? 10 - c.code.length - c.elim.length : elimLeft(c).length; }
   function openElim() {
     const c = C();
     if (c.done || busy || mode !== 'level') return;
-    if (!elimLeft(c).length) { toast('All the wrong digits are already gone!'); return; }
+    if (!elimCount(c)) { toast('All the wrong digits are already gone!'); return; }
     if (save.elims > 0) { useElim(); return; }
     coinText($('el-have'), 'You have ' + save.coins + ' 🪙');
     $('el-title').textContent = 'ELIMINATE';
@@ -590,6 +762,14 @@ const Game = (function () {
   }
   function buyElims() {
     if (save.coins < ELIM_PACK_PRICE) return;
+    if (SRV) {
+      $('el-use').disabled = true;
+      Server.call('shop-elims').then(function (r) {
+        applyView(r.view, mode !== 'level');
+        $('elim-modal').classList.add('hidden'); Sounds.play('hint'); toast('+' + ELIM_PACK_SIZE + ' eliminates!'); render();
+      }, function (e) { $('el-use').disabled = false; failed(e); });
+      return;
+    }
     save.coins -= ELIM_PACK_PRICE;
     save.elims += ELIM_PACK_SIZE;
     store();
@@ -601,6 +781,18 @@ const Game = (function () {
   function useElim() {
     const c = C();
     if (save.elims <= 0) return;
+    if (c.srv) {
+      busy = true;
+      Server.call('level-eliminate').then(function (r) {
+        busy = false;
+        applyView(r.view);            // also takes the gone digits out of what was typed
+        $('elim-modal').classList.add('hidden');
+        Sounds.play('hint'); buzz([30, 40, 30]);
+        toast('🪄 ' + r.result.gone.join(', ') + ' are not in the code');
+        render();
+      }, function (e) { busy = false; failed(e); });
+      return;
+    }
     save.elims--;
     const gone = shuffle(elimLeft(c)).slice(0, ELIMINATE_DIGITS);
     c.elim = c.elim.concat(gone);
@@ -638,18 +830,32 @@ const Game = (function () {
     render();
   }
   function extraByAd() {
+    if (SRV) { adsSoon(); return; }
     Ads.reward(function (watched) {
       if (watched) addTry(); else toast('No ad available right now');
     }, musicHooks);
   }
   function extraByCoins() {
     if (save.coins < EXTRA_TRY_PRICE) return;
+    if (C().srv) {
+      $('ex-coins').disabled = true;
+      Server.call('level-unlock', { method: 'coins' }).then(function (r) {
+        applyView(r.view);
+        $('extra-modal').classList.add('hidden');
+        Sounds.play('hint'); buzz([30, 40, 30]); toast('🔓 Try unlocked!'); render();
+      }, function (e) { $('ex-coins').disabled = false; failed(e); });
+      return;
+    }
     save.coins -= EXTRA_TRY_PRICE;
     addTry();
   }
   function extraClose() {
     $('extra-modal').classList.add('hidden');
     const c = C();
+    if (extraOut && !c.done && c.guesses.length >= allowed(c) && c.srv) {
+      Server.call('level-giveup').then(function (r) { applyView(r.view); lose(); }, function (e) { failed(e); });
+      return;
+    }
     if (extraOut && !c.done && c.guesses.length >= allowed(c)) {
       c.done = 'lost'; loseLife(); save.stats.clean = 0; store(); lose();
     }
@@ -661,13 +867,26 @@ const Game = (function () {
   function parMs(c) { return c.code.length * PAR_SECONDS_PER_DIGIT * 1000; }
   function stars() {
     const c = C(), n = c.guesses.length;
+    if (c.srv) return c.stars || 1;          // worked out by the server
     let s = n < c.base ? 3 : n === c.base ? 2 : 1;
     if ((c.ms || 0) > parMs(c)) s--;
     return Math.max(1, s);
   }
   // the level clock only runs while the level is on screen
-  function pauseClock() { const c = save && save.cur; if (mode === 'level' && c && !c.done && !c.pausedAt) { c.pausedAt = Date.now(); store(); } }
-  function resumeClock() { const c = save && save.cur; if (c && c.pausedAt) { if (c.startedAt) c.startedAt += Date.now() - c.pausedAt; delete c.pausedAt; store(); } }
+  function pauseClock() {
+    const c = save && save.cur;
+    if (mode === 'level' && c && !c.done && !c.pausedAt) {
+      c.pausedAt = Date.now(); store();
+      if (c.srv) Server.call('level-pause', {}, { quiet: true }).catch(function () { /* the next guess restarts it anyway */ });
+    }
+  }
+  function resumeClock() {
+    const c = save && save.cur;
+    if (c && c.pausedAt) {
+      if (c.startedAt) c.startedAt += Date.now() - c.pausedAt; delete c.pausedAt; store();
+      if (c.srv) Server.call('level-resume', {}, { quiet: true }).catch(function () { /* ignore */ });
+    }
+  }
 
   // ======================= WIN / LOSE =====================================
   function win() {
@@ -709,14 +928,39 @@ const Game = (function () {
     });
   }
   function watchForDouble() {
+    if (SRV) { adsSoon(); return; }
     Ads.reward(function (watched) {
       if (watched) collect(2);
       else toast('No ad available right now');
     }, musicHooks);
   }
+  let nextView = null;                 // server: the next level, put in once the win pop-up closes
   function collect(times) {
     const c = save.cur;
     if (c.collected) return;
+    if (c.srv) {
+      if (collecting) return;
+      collecting = true;
+      $('m-button').disabled = true; $('m-button2').disabled = true;
+      Server.call('level-collect').then(function (r) {
+        collecting = false;
+        c.collected = true;
+        nextView = r.view;
+        save.coins = r.view.coins; store();
+        coinBurst(r.result.paid);
+        render();
+        setTimeout(function () {
+          hideModal();
+          if (r.result.adAfter) Ads.interstitial(next, musicHooks);   // the ad comes AFTER the coins
+          else next();
+        }, 1100);
+      }, function (e) {
+        collecting = false;
+        $('m-button').disabled = false; $('m-button2').disabled = false;
+        failed(e);
+      });
+      return;
+    }
     c.collected = true;
     const amount = WIN_COINS * (c.boss ? BOSS_COIN_TIMES : 1) * times;
     save.coins += amount;
@@ -772,9 +1016,26 @@ const Game = (function () {
     });
   }
   function clockText(ms) { const t = Math.round((ms || 0) / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
-  function next() { save.level++; newPuzzle(); hideModal(); render(); bossIntro(); maybeTour(); Board.push(save); }   // new level on the leaderboard straight away
+  function next() {
+    if (SRV) {                          // the server has already moved on to the next level
+      if (nextView) { applyView(nextView); nextView = null; }
+      entry = []; wasOpen = null;
+      hideModal();
+      if (!save.cur) { App.home(); return; }
+      render(); bossIntro(); maybeTour();
+      return;
+    }
+    save.level++; newPuzzle(); hideModal(); render(); bossIntro(); maybeTour(); Board.push(save);   // new level on the leaderboard straight away
+  }
+  let collecting = false;
   function retry() {
     if (!canPlay()) { App.livesModal(); return; }
+    if (SRV) {
+      Server.call('level-start').then(function (r) {
+        applyView(r.view); entry = []; wasOpen = null; hideModal(); render(); maybeTour();
+      }, function (e) { failed(e); });
+      return;
+    }
     newPuzzle(); hideModal(); render(); maybeTour();
   }
   function hardTier() { return Quest.tier(save.level) || { key: 'hard', name: 'HARD' }; }
@@ -902,7 +1163,8 @@ const Game = (function () {
   // ======================= START ==========================================
   function init() {
     // saves from the version with clue boxes: start that level again with a fresh code
-    if (!save.cur || save.cur.parts) newPuzzle();
+    if (!SRV && (!save.cur || save.cur.parts)) newPuzzle();
+    if (SRV && save.cur && !save.cur.srv) save.cur = null;
     const pad = $('keypad');
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'enter'].forEach(function (k) {
       const b = document.createElement('button');
@@ -939,8 +1201,13 @@ const Game = (function () {
     // stop double-tap zoom on iPhone while tapping keys fast
     document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
 
-    const c = save.cur;
-    if (c.done === 'won' && c.collected) { save.level++; newPuzzle(); }   // closed during the level-break ad
+    if (SRV) {                         // the server sends the real state; until then nothing can be played
+      ready = false;
+      connect().catch(function () { /* the connect screen is showing */ });
+    } else {
+      const c = save.cur;
+      if (c.done === 'won' && c.collected) { save.level++; newPuzzle(); }   // closed during the level-break ad
+    }
     regenLives();
     setInterval(regenLives, 15000);
   }
@@ -949,6 +1216,8 @@ const Game = (function () {
   let playing = false;
   function open(which, id) {
     regenLives();
+    if (SRV && which && which !== 'level') { comingSoon(); return false; }   // daily puzzle and matches: phase 3
+    if (SRV) return openSrv();
     mode = which || 'level';
     raceId = id || null;
     if (mode === 'daily') dailyPuzzle();
@@ -965,6 +1234,24 @@ const Game = (function () {
     const p = C();
     if (mode === 'level') resumeClock();
     if (!p.startedAt) { p.startedAt = Date.now(); store(); }
+    return show(p);
+  }
+  // the quest with the server: carry on with the level, or ask the server for one
+  function openSrv() {
+    mode = 'level'; raceId = null;
+    const c = save.cur;
+    if (!ready) { Server.offline(connect); return false; }
+    if (!canPlay() && (!c || c.done === 'lost' || c.guesses.length === 0)) { App.livesModal(); return false; }
+    if (c && c.done !== 'lost' && !(c.done === 'won' && c.collected)) { resumeClock(); return show(c); }
+    $('code').innerHTML = ''; $('grid').innerHTML = '';
+    Server.call('level-start').then(function (r) {
+      applyView(r.view);
+      if (save.cur) show(save.cur); else App.home();
+    }, function (e) { failed(e); App.home(); });
+    return true;
+  }
+  function comingSoon() { toast('⏳ Coming in the next update'); }
+  function show(p) {
     playing = true;
     wasOpen = null;
     entry = (p.entry || []).slice();
@@ -991,8 +1278,10 @@ const Game = (function () {
     data: function () { return save; }, persist: store, open: open, close: close,
     render: function () { if (playing) render(); },
     regenLives: regenLives, nextLifeIn: nextLifeIn, refillLives: refillLives, randomName: randomName,
-    addCoins: function (n) { save.coins += n; store(); },
-    buyHints: function () { if (save.coins < HINT_PACK_PRICE) return false; save.coins -= HINT_PACK_PRICE; save.hints += HINT_PACK_SIZE; store(); return true; },
+    addCoins: function (n) { if (SRV) return; save.coins += n; store(); },     // server: coins only come from the server
+    buyHints: function () { if (SRV || save.coins < HINT_PACK_PRICE) return false; save.coins -= HINT_PACK_PRICE; save.hints += HINT_PACK_SIZE; store(); return true; },
+    srv: SRV, ready: function () { return ready; }, applyView: applyView, claimDailyAll: claimDailyAll, yesterday: yesterday,
+    adsSoon: adsSoon, comingSoon: comingSoon, failed: failed,
     afterRefill: function () { if (playing && mode === 'level' && save.cur.done === 'lost') retry(); },
     daily: daily, dailyReady: dailyReady, claimDaily: claimDaily, DAILY_TARGETS: DAILY_TARGETS,
     unlimited: unlimited, unlimitedLeft: unlimitedLeft, canPlay: canPlay, useInfPass: useInfPass, INF_PASSES: INF_PASSES,
@@ -1010,7 +1299,7 @@ const Game = (function () {
     _render: function () { wasOpen = null; render(); },
     _new: function () { newPuzzle(); if (playing) render(); },
     _view: function () { return view(C()); },
-    _reset: function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } location.reload(); }
+    _reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } location.reload(); }
   };
 })();
 
