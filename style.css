@@ -1189,3 +1189,16 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 .fr-gift:disabled:not(.sent) { opacity: .45; }
 .lm-ask { display: block; margin: 8px auto 0; }
 .rank-list.small .rs:empty { display: none; }   /* friends list: no empty score column, so names have room next to the heart */
+
+/* ---- Phase 4: welcome bundle, ad lives ---- */
+.shop-welcome { position: relative; display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 14px 12px 12px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255,216,74,.22), rgba(63,210,122,.18)); border: 2px solid rgba(255,216,74,.75); }
+.shop-welcome .tag { position: absolute; top: -9px; left: 12px; }
+.shop-welcome .sw-icon { font-size: 34px; flex: 0 0 auto; }
+.shop-welcome .sw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.shop-welcome .sw-text b { font-size: 14px; letter-spacing: .5px; }
+.shop-welcome .sw-text small { font-size: 11px; font-weight: 700; opacity: .9; line-height: 1.35; }
+.shop-welcome .price-btn { flex: 0 0 auto; margin: 0; min-width: 84px; }
+.sw-pop .shop-text { line-height: 1.45; }
+.lm-ad { margin-top: 8px; background: linear-gradient(#5ab0ff, #2a6fd6); color: #fff; }
+.lm-ad:disabled { opacity: .55; }

@@ -18,6 +18,11 @@ const AD_SECONDS = 30;            // a rewarded ad lasts at least this long; sho
 const MAX_ADS_IN_A_ROW = 4;       // never more than this many ads for one reward
 let PLACEHOLDER_AD_SECONDS = AD_SECONDS;
 const LEVEL_AD_SECONDS = 30;      // the level-break ad (every 3rd level). Real Google ads set their own length.
+// AdMob rewarded ad units for the store app (with server-side verification switched on
+// in AdMob, callback = the ads-ssv function). Until the AdMob account exists these are
+// Google's public TEST units, which never pay; ADMOB_TEST keeps test ads on.
+const ADMOB_REWARDED = { android: 'ca-app-pub-3940256099942544/5224354917', ios: 'ca-app-pub-3940256099942544/1712485313' };
+const ADMOB_TEST = true;
 
 const Ads = (function () {
   const real = /^ca-pub-\d+$/.test(ADSENSE_CLIENT);
@@ -144,6 +149,56 @@ const Ads = (function () {
     };
   }
 
-  return Server.dev({ banner: banner, interstitial: interstitial, reward: reward, real: real },
+  /* ---- server mode: rewarded ads that pay only after Google confirms them (AdMob SSV) ----
+     kind: watch | life | double | hint | elim | extra.  done(result or null)
+     1. ads-start: the server opens a ticket (and refuses if the reward isn't allowed now)
+     2. the ad plays with user_id = player id, custom_data = ticket id
+     3. Google's ad server tells our server the ad was watched
+     4. ads-claim: the reward (asked a few times: Google's message can take a moment) */
+  function earn(kind, done, hooks) {
+    hooks = hooks || {};
+    Server.call('ads-start', { kind: kind }).then(function (r) {
+      const id = r.result.id;
+      play(id, function (watched, why) {
+        if (!watched) { Game.toast(why || 'No ad available right now — try again later'); done(null); return; }
+        claim(id, 0, done);
+      }, hooks);
+    }, function (e) { Game.failed(e); done(null); });
+  }
+  function claim(id, tries, done) {
+    Server.call('ads-claim', { id: id }).then(function (r) {
+      if (r.result.kind !== 'double') Game.applyView(r.view, r.result.kind !== 'extra');   // double: the win screen moves on itself
+      done(r.result, r.view);
+    },
+      function (e) {
+        if (e && e.code === 'ad-not-verified' && tries < 8) { setTimeout(function () { claim(id, tries + 1, done); }, 1500); return; }
+        if (e && e.code === 'ad-not-verified') { Game.toast('We couldn’t confirm that ad — no reward this time'); done(null); return; }
+        Game.failed(e); done(null);
+      });
+  }
+  // the AdMob rewarded ad (store app), or the local test ad (emulator only)
+  function admob() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.AdMob; }
+  function play(id, cb, hooks) {
+    const am = Account.isNative() && admob();
+    if (am) {
+      const unit = Account.platform === 'apple' ? ADMOB_REWARDED.ios : ADMOB_REWARDED.android;
+      if (!unit) { cb(false); return; }
+      if (hooks.before) hooks.before();
+      am.prepareRewardVideoAd({ adId: unit, isTesting: ADMOB_TEST, ssv: { userId: Server.uid(), customData: id } })
+        .then(function () { return am.showRewardVideoAd(); })
+        .then(function (item) { if (hooks.after) hooks.after(); cb(!!item); })
+        .catch(function () { if (hooks.after) hooks.after(); cb(false); });
+      return;
+    }
+    if (Server.emulator) {                       // local testing: the stand-in ad, then the test confirmation
+      placeholder(true, function () {
+        Server.call('dev-adWatched', { id: id }).then(function () { cb(true); }, function () { cb(false); });
+      }, hooks);
+      return;
+    }
+    cb(false, '🎬 Ad rewards are available in the Code Hunt app');
+  }
+
+  return Server.dev({ banner: banner, interstitial: interstitial, reward: reward, earn: earn, real: real },
                     { _seconds: function (n) { PLACEHOLDER_AD_SECONDS = n; } });   // testing helper (developer tools only)
 })();

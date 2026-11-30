@@ -201,7 +201,14 @@ const App = (function () {
     b.textContent = a.count >= max ? '✓ ALL DONE TODAY' : '🎬 WATCH AD';
   }
   function watchAdForCoins() {
-    if (Game.srv) { Game.adsSoon(); return; }
+    if (Game.srv) {                                    // paid by the server after Google confirms the ad
+      $('adr-watch').disabled = true;
+      Ads.earn('watch', function (r) {
+        if (r && r.coins) { buzz(40); Sounds.play('correct'); Game.toast('+' + r.coins + ' 🪙'); popCoins(); }
+        fillAds(); update();
+      }, Game.musicHooks);
+      return;
+    }
     Ads.reward(function (watched) {
       if (!watched) { Game.toast('No ad available right now — try again later'); return; }
       const got = Game.adWatched();
@@ -253,6 +260,21 @@ const App = (function () {
       go.className = 'inline-link'; go.textContent = 'Get coins →';
       go.onclick = function () { $('lives-modal').classList.add('hidden'); Game.close(); show('shop'); };
       short.appendChild(go);
+    }
+    if (Game.srv && !full && !inf) {                    // a life for a rewarded ad (3 a day)
+      const e = S().econ || {}, used = (S().srvAds && S().srvAds.life) || 0, max = e.adLivesPerDay || 3;
+      const ad = document.createElement('button');
+      ad.className = 'wide-btn lm-ad';
+      ad.textContent = used >= max ? '🎬 AD LIVES USED TODAY (' + max + '/' + max + ')' : '🎬 WATCH AD · +1 ❤️  (' + (max - used) + ' LEFT TODAY)';
+      ad.disabled = used >= max;
+      ad.onclick = function () {
+        ad.disabled = true;
+        Ads.earn('life', function (r) {
+          if (r) { Sounds.play('hint'); buzz([30, 50, 30]); Game.toast('❤️ +1 life!'); Game.afterRefill(); }
+          update(); fillLives();
+        }, Game.musicHooks);
+      };
+      short.appendChild(ad);
     }
     if (Game.srv && !full && !inf) {                    // friend life gifts: ask your friends (once a day)
       const ask = document.createElement('button');
@@ -428,6 +450,7 @@ const App = (function () {
     });
   }
   function restore() {
+    if (Game.srv) { Store.restore(function (msg) { notice('🔄', 'RESTORE PURCHASES', msg); update(); }); return; }
     Pay.restore(function (items, msg) {
       const s = S();
       if (items.indexOf('remove_ads') >= 0 && !s.noAds && !Game.srv) { s.noAds = true; Game.persist(); }   // server: verified purchases only (phase 4)
@@ -464,6 +487,7 @@ const App = (function () {
       list.appendChild(tabs);
       if (shopTab === 'style') { Style.fill(list); return; }
     }
+    if (Game.srv) welcomeCard(list);
     const grid = document.createElement('div'); grid.className = 'shop-grid';
     PRODUCTS.forEach(function (p) {
       const box = document.createElement('div');
@@ -488,7 +512,7 @@ const App = (function () {
       }
       box.appendChild(promo);
       const b = document.createElement('button'); b.className = 'price-btn';
-      b.textContent = owned ? 'OWNED ✓' : Prices.local(p.usd);
+      b.textContent = owned ? 'OWNED ✓' : Game.srv ? Store.price(p.id, p.usd) : Prices.local(p.usd);
       b.disabled = owned;
       b.onclick = function () { if (!(p.noAds && S().noAds)) buy(p); };
       box.appendChild(b);
@@ -508,8 +532,54 @@ const App = (function () {
       b.disabled = s.coins < +b.dataset.cost || (b.dataset.lives && s.lives >= Game.LIVES_MAX);
     });
   }
+  // the Explorer Starter Bundle (§17): from level 10, once per player, until bought or switched off
+  function welcomeOn() {
+    const w = ((S().econ || {}).store || {}).welcome;
+    return !!(w && w.active && !S().welcome && S().level >= w.fromLevel) && w;
+  }
+  function welcomeCard(list) {
+    const w = welcomeOn();
+    if (!w) return;
+    const box = document.createElement('div'); box.className = 'shop-welcome';
+    box.innerHTML = '<span class="tag">ONE-TIME OFFER</span><div class="sw-icon">🎁</div>' +
+      '<div class="sw-text"><b>EXPLORER STARTER BUNDLE</b><small></small></div><button class="price-btn"></button>';
+    coinText(box.querySelector('small'), w.coins.toLocaleString() + ' 🪙 · ' + w.hints + ' HINTS · ' + w.elims + ' ELIMINATES · ' + w.infMinutes + ' MIN UNLIMITED ❤️');
+    const b = box.querySelector('button');
+    b.textContent = Store.price(w.id, w.usd);
+    b.onclick = function () { buy({ id: w.id, welcome: w, usd: w.usd }); };
+    list.appendChild(box);
+  }
+  // shown once, when a player first reaches the offer's level; it stays in the shop after that
+  function welcomeOffer() {
+    const w = Game.srv && welcomeOn();
+    if (!w || S().welcomeSeen) return;
+    S().welcomeSeen = true; Game.persist();
+    const body = document.createElement('div'); body.className = 'sw-pop';
+    const t = document.createElement('div'); t.className = 'shop-text';
+    coinText(t, w.coins.toLocaleString() + ' 🪙, ' + w.hints + ' Hints, ' + w.elims + ' Eliminates and ' + w.infMinutes + ' minutes of unlimited lives. ' +
+      'The unlimited lives are added as a pass — switch it on from the lives window whenever you like. One time only; it stays in the shop until you buy it.');
+    body.appendChild(t);
+    Extras.sheet({ icon: '🎁', title: 'EXPLORER STARTER BUNDLE', body: body,
+      main: { text: 'SEE IT IN THE SHOP', cls: 'green', action: function () { Extras.closeSheet(); goShop(); } } });
+  }
   function buy(p) {
-    if (Game.srv) { notice('🛒', 'COMING SOON', 'Purchases will be checked with the App Store / Google Play before anything is added.'); return; }
+    if (Game.srv) {                                   // checked with the App Store / Google Play by the server
+      Store.buy(p.id, function (ok, r, e) {
+        if (!ok) {
+          if (e && e.code === 'web') notice('📱', 'IN THE APP', 'Coins, No Ads and the starter bundle can be bought in the Code Hunt app from the App Store or Google Play.');
+          else if (e && e.code !== 'cancelled') Game.failed(e);
+          return;
+        }
+        Sounds.play('correct');
+        if (r.already) notice('✓', 'ALREADY ADDED', 'This purchase was already added to your account.');
+        else if (p.coins) notice('🪙', '+' + p.coins.toLocaleString() + ' 🪙', 'Thank you! Your coins have been added.');
+        else if (p.noAds) notice('🚫', 'ADS REMOVED', r.restored ? 'Remove Ads was restored to this account.' : 'Thank you! Banner and between-level ads are gone. Optional reward ads stay available.');
+        else if (p.welcome) notice('🎁', 'BUNDLE ADDED', 'Thank you! ' + p.welcome.coins.toLocaleString() + ' coins, ' + p.welcome.hints + ' hints and ' + p.welcome.elims +
+          ' eliminates are yours. Your ' + p.welcome.infMinutes + '-minute unlimited lives pass is waiting in the lives window.');
+        buildShop(); update();
+      });
+      return;
+    }
     Pay.buy(p, function (ok, msg) {
       if (!ok) { notice('🛒', 'COMING SOON', msg); return; }
       const s = S();
@@ -684,7 +754,7 @@ const App = (function () {
   else init();
 
   return { home: home, show: show, livesModal: livesModal, livesChanged: livesChanged, buzz: buzz, update: update,
-           playMode: playMode, avatar: avatarHTML, goShop: goShop,
+           playMode: playMode, avatar: avatarHTML, goShop: goShop, welcomeOffer: welcomeOffer,
            refreshShop: function () { if (screen === 'shop') buildShop(); },
            longClock: longClock,
            // a level won: count it for this week's board too

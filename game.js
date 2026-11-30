@@ -181,6 +181,9 @@ const Game = (function () {
     if (v.week) { save.wk = v.week.k; save.ww = v.week.n; }
     if (v.style) save.style = v.style;                                // Style Shop: owned and equipped items
     if (v.econ) save.econ = v.econ;                                   // amounts and prices from the server (display)
+    if (v.econ && v.econ.store && typeof PROMO !== 'undefined') Object.assign(PROMO, v.econ.store.promo || {});   // a genuine promotion, from the server
+    if (v.ads) save.srvAds = v.ads;                                   // rewarded ads used today (server count)
+    save.welcome = !!v.welcome;                                       // the welcome bundle was bought
     save.dp = v.dp ? fromServer(v.dp, save.dp, mode === 'daily') : save.dp && save.dp.srv && save.dp.day === utcDay() ? save.dp : null;
     if (!keepCur) setCur(v.cur);
     store();
@@ -217,7 +220,13 @@ const Game = (function () {
     'gift-level': 'Reach level 5 to send lives to friends', 'gift-sent-today': 'You already sent them a life today',
     'gift-limit': 'You’ve sent all your lives for today', 'gift-limit-received': 'You’ve collected today’s gifted lives — the rest wait for tomorrow',
     'gift-expired': 'That gift has expired', 'no-gift': 'That gift was already collected',
-    'asked-today': 'You already asked your friends today', 'no-friends': 'Add friends first, then ask them for lives', 'restricted': 'This account is under review — contact support'
+    'asked-today': 'You already asked your friends today',
+    'ad-limit': 'That’s all the ad rewards for today — back tomorrow!', 'unlimited-now': 'You have unlimited lives right now',
+    'have-hints': 'You still have hints to use', 'have-eliminates': 'You still have eliminates to use', 'ad-expired': 'That ad reward has expired',
+    'no-ad': 'That ad reward isn’t available', 'store-not-ready': 'The store isn’t ready yet — please try again later',
+    'store-unavailable': 'The store can’t be reached — please try again', 'purchase-used': 'That purchase belongs to another account',
+    'purchase-refunded': 'That purchase was refunded', 'purchase-pending': 'Your payment is still pending — it will be added once it completes',
+    'purchase-mismatch': 'That purchase doesn’t match — please contact support', 'bad-receipt': 'The store couldn’t confirm that purchase', 'no-friends': 'Add friends first, then ask them for lives', 'restricted': 'This account is under review — contact support'
   };
   function failed(e, after) {
     if (e && e.offline) { Server.offline(function () { return Server.call('game-sync').then(function (r) { applyView(r.view); if (playing) render(); if (typeof App !== 'undefined') App.update(); }); }); }
@@ -337,6 +346,7 @@ const Game = (function () {
     return t.coins;
   }
   function adDay() {
+    if (SRV) return { day: today(), count: (save.srvAds && save.srvAds.watch) || 0 };   // the server counts Watch & Earn
     if (!save.adDay || save.adDay.day !== today()) { save.adDay = { day: today(), count: 0 }; store(); }
     return save.adDay;
   }
@@ -752,7 +762,11 @@ const Game = (function () {
   // watch an ad (1 minute) for one free hint or eliminate
   function toolByAd(modal, give) {
     $(modal).classList.add('hidden');
-    if (SRV) { adsSoon(); return; }
+    if (SRV) {                                     // a verified ad: one free hint / eliminate (only when you have none)
+      const kind = modal === 'elim-modal' ? 'elim' : 'hint';
+      Ads.earn(kind, function (r) { if (!r) return; Sounds.play('hint'); toast(kind === 'hint' ? '+1 hint!' : '+1 eliminate!'); render(); }, musicHooks);
+      return;
+    }
     Ads.reward(function (watched) {
       if (!watched) { toast('No ad available right now'); return; }
       give(); store();
@@ -847,7 +861,14 @@ const Game = (function () {
     render();
   }
   function extraByAd() {
-    if (SRV) { adsSoon(); return; }
+    if (SRV) {
+      Ads.earn('extra', function (r) {
+        if (!r) return;
+        $('extra-modal').classList.add('hidden');
+        Sounds.play('hint'); buzz([30, 40, 30]); toast('🔓 Try unlocked!'); render();
+      }, musicHooks);
+      return;
+    }
     Ads.reward(function (watched) {
       if (watched) addTry(); else toast('No ad available right now');
     }, musicHooks);
@@ -945,7 +966,17 @@ const Game = (function () {
     });
   }
   function watchForDouble() {
-    if (SRV) { adsSoon(); return; }
+    if (SRV) {
+      if (collecting) return;
+      collecting = true;
+      $('m-button').disabled = true; $('m-button2').disabled = true;
+      Ads.earn('double', function (r, view) {
+        collecting = false;
+        if (!r) { $('m-button').disabled = false; $('m-button2').disabled = false; return; }
+        collected(r, view);
+      }, musicHooks);
+      return;
+    }
     Ads.reward(function (watched) {
       if (watched) collect(2);
       else toast('No ad available right now');
@@ -961,16 +992,7 @@ const Game = (function () {
       $('m-button').disabled = true; $('m-button2').disabled = true;
       Server.call('level-collect').then(function (r) {
         collecting = false;
-        c.collected = true;
-        nextView = r.view;
-        save.coins = r.view.coins; store();
-        coinBurst(r.result.paid);
-        render();
-        setTimeout(function () {
-          hideModal();
-          if (r.result.adAfter) Ads.interstitial(next, musicHooks);   // the ad comes AFTER the coins
-          else next();
-        }, 1100);
+        collected(r.result, r.view);
       }, function (e) {
         collecting = false;
         $('m-button').disabled = false; $('m-button2').disabled = false;
@@ -989,6 +1011,20 @@ const Game = (function () {
     setTimeout(function () {
       hideModal();
       if (adAfterLevel(save.level) && !save.noAds) Ads.interstitial(next, musicHooks);   // the ad comes AFTER the coins
+      else next();
+    }, 1100);
+  }
+  // server: the coins are paid (normal or doubled by a verified ad) -> the next level
+  function collected(res, view) {
+    const c = save.cur;
+    c.collected = true;
+    nextView = view;
+    save.coins = view.coins; store();
+    coinBurst(res.paid);
+    render();
+    setTimeout(function () {
+      hideModal();
+      if (res.adAfter) Ads.interstitial(next, musicHooks);   // the ad comes AFTER the coins
       else next();
     }, 1100);
   }

@@ -1037,6 +1037,7 @@ const Extras = (function () {
     $('chest-btn').classList.toggle('ready', chestReady());
     $('chest-fill').style.height = Math.min(100, s.chestStars / CHEST_STARS * 100) + '%';
     $('ach-btn').classList.toggle('ready', achReady());
+    if (Game.srv && typeof App !== 'undefined' && App.welcomeOffer && !document.querySelector('.modal:not(.hidden), .sheet-wrap:not(.hidden)')) App.welcomeOffer();
   }
   // ======================= WEEKLY PRIZES ==================================
   // first visit of a new week: if this player was in last week's top 3, they get a prize

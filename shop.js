@@ -180,3 +180,89 @@ const Pay = (function () {
   }
   return { buy: buy, restore: restore, testing: testing };
 })();
+
+/* ==========================================================================
+   STORE (server mode) - real purchases, checked by the game server
+   --------------------------------------------------------------------------
+   Store app: Apple / Google billing through "cordova-plugin-purchase"
+   (CdvPurchase). After the store approves a purchase the app sends the
+   store's transaction to purchase-verify; the server asks Apple / Google,
+   credits it once and only then is the purchase finished (consumed).
+   Emulator: a local test store (no money, emulator only).
+   Website: no purchases (they are made in the app).
+   Prices: the store's own local price; the web shows an estimate.
+   ========================================================================== */
+const WELCOME_ID = 'welcome_bundle';
+const Store = (function () {
+  const NON_CONSUMABLE = ['remove_ads', WELCOME_ID];
+  let started = false, plat = null;
+  const waiting = {};                     // product id -> done(ok, result, view) for a purchase in progress
+  function cdv() { return window.CdvPurchase && CdvPurchase.store; }
+  function kind() {
+    if (Account.isNative() && cdv()) return Account.platform === 'apple' ? 'apple' : 'google';
+    if (Server.emulator) return 'test';
+    return 'web';
+  }
+  function setup() {
+    if (started || kind() === 'web' || kind() === 'test') return;
+    started = true;
+    const CP = window.CdvPurchase, st = CP.store;
+    plat = Account.platform === 'apple' ? CP.Platform.APPLE_APPSTORE : CP.Platform.GOOGLE_PLAY;
+    st.register(PRODUCTS.map(function (p) { return p.id; }).concat([WELCOME_ID]).map(function (id) {
+      return { id: id, platform: plat, type: NON_CONSUMABLE.indexOf(id) >= 0 ? CP.ProductType.NON_CONSUMABLE : CP.ProductType.CONSUMABLE };
+    }));
+    st.when().approved(function (tx) { check(tx); });
+    st.initialize([plat]);
+  }
+  // the store's transaction -> the server; finished only once the server has credited it
+  function check(tx) {
+    const store = kind();
+    (tx.products || []).forEach(function (pr) {
+      const token = store === 'apple' ? tx.transactionId : tx.purchaseId;      // Apple: transaction id, Google: purchase token
+      Server.call('purchase-verify', { store: store, product: pr.id, token: token }).then(function (r) {
+        tx.finish();
+        Game.applyView(r.view, true);
+        if (waiting[pr.id]) { waiting[pr.id](true, r.result); delete waiting[pr.id]; }
+      }, function (e) {
+        if (e && (e.code === 'purchase-used' || e.code === 'purchase-refunded')) tx.finish();
+        if (waiting[pr.id]) { waiting[pr.id](false, null, e); delete waiting[pr.id]; }
+        else Game.failed(e);
+      });
+    });
+  }
+  // done(ok, result, error)
+  function buy(id, done) {
+    const k = kind();
+    if (k === 'web') { done(false, null, { code: 'web' }); return; }
+    if (k === 'test') {
+      const tok = 'test-' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      Server.call('purchase-verify', { store: 'test', product: id, token: tok }).then(function (r) {
+        Game.applyView(r.view, true); done(true, r.result);
+      }, function (e) { done(false, null, e); });
+      return;
+    }
+    setup();
+    const p = cdv().get(id, plat), offer = p && p.getOffer();
+    if (!offer) { done(false, null, { code: 'store-unavailable' }); return; }
+    waiting[id] = done;
+    offer.order().then(function (err) { if (err && waiting[id]) { delete waiting[id]; done(false, null, { code: 'cancelled' }); } });
+  }
+  // "Restore purchases": the store re-sends Remove Ads; the server moves it to this account
+  function restore(done) {
+    const k = kind();
+    if (k !== 'apple' && k !== 'google') { done(k === 'web' ? 'Purchases are made and restored in the Code Hunt app.' : 'Nothing to restore on this test store.'); return; }
+    setup();
+    cdv().restorePurchases().then(function () { setTimeout(function () { done(Game.noAds() ? 'Remove Ads is active.' : 'No purchases to restore were found.'); }, 2500); })
+      .catch(function () { done('Could not reach the store. Try again later.'); });
+  }
+  // the store's local price, or an estimate on the web / test store
+  function price(id, usd) {
+    if (kind() === 'apple' || kind() === 'google') {
+      setup();
+      const p = cdv().get(id, plat);
+      if (p && p.pricing && p.pricing.price) return p.pricing.price;
+    }
+    return Prices.local(usd);
+  }
+  return { kind: kind, setup: setup, buy: buy, restore: restore, price: price };
+})();
