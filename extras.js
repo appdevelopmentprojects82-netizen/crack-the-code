@@ -7,11 +7,11 @@
 // ---------------- SETTINGS (easy to change) ----------------
 // LOGIN STREAK: a reward for every day in a row the game is opened (then it starts again at day 1)
 const STREAK_REWARDS = [
-  { coins: 50 }, { coins: 75 }, { coins: 100 }, { coins: 150 }, { coins: 200 }, { coins: 300 }, { coins: 500, elims: 1 }
+  { coins: 25 }, { coins: 40 }, { coins: 50 }, { coins: 75 }, { coins: 100 }, { coins: 150 }, { coins: 250, elims: 1 }
 ];
 // STAR CHESTS: every CHEST_STARS stars collected opens a chest
 const CHEST_STARS = 30;
-const CHEST_COINS = [150, 400];          // random coins between these
+const CHEST_COINS = [100, 250];          // random coins between these
 const CHEST_HINT_CHANCE = 0.5;           // chance of a free hint
 const CHEST_ELIM_CHANCE = 0.25;          // chance of a free eliminate
 // ACHIEVEMENTS: value() = progress, goal = target, coins = reward, skin = keypad style it unlocks
@@ -300,6 +300,7 @@ const Extras = (function () {
     const r = el('div', 'rank-row' + (p.id === S().pid ? ' me' : ''));
     r.appendChild(el('span', 'rk', k < 0 ? '' : k < 3 ? ['🥇', '🥈', '🥉'][k] : String(k + 1)));
     const pic = el('div', 'pfp'); App.avatar(pic, p.avatar); r.appendChild(pic);
+    if (p.bot || Board.isBot(p.id)) { const t = el('i', 'bot-tag', 'BOT'); t.title = 'Computer player'; pic.appendChild(t); }   // computer players are always labelled
     r.appendChild(el('b', 'rn', p.name));
     r.appendChild(el('span', 'rl', a));
     r.appendChild(el('span', 'rs', b));
@@ -604,7 +605,7 @@ const Extras = (function () {
       const res = computerResult();
       Board.raceSubmit(id, b.id, { name: b.name, avatar: b.avatar, paid: true, done: true, tries: res.tries, ms: res.ms, fin: Date.now() + res.ms }, function (ok) {
         if (!ok) return;                                     // try again on the next poll
-        matched({ name: b.name, avatar: b.avatar });
+        matched({ name: b.name, avatar: b.avatar, bot: true });
       });
     }
     function matched(other) {
@@ -613,7 +614,7 @@ const Extras = (function () {
       invited.forEach(function (pid) { Board.unsend(pid, 'r_' + id); });
       App.avatar(them, other.avatar); them.classList.add('found');
       Sounds.play('hint'); App.buzz([30, 40, 30]);
-      msg.textContent = '⚔️ ' + other.name + ' accepted!';
+      msg.textContent = Board.isBot(other.id) || other.bot ? '🤖 ' + other.name + ' (computer player) joined!' : '⚔️ ' + other.name + ' accepted!';
       sheetOnClose = null;
       const m = $('x-main');
       m.classList.remove('hidden'); m.disabled = false; m.className = 'big-btn green';
@@ -675,7 +676,7 @@ const Extras = (function () {
       stop(); clearInterval(sheetTick);
       App.avatar(them, other.avatar); them.classList.add('found');
       Sounds.play('hint'); App.buzz([30, 40, 30]);
-      msg.textContent = '⚔️ ' + other.name + ' accepted!';
+      msg.textContent = other.bot ? '🤖 ' + other.name + ' (computer player) joined!' : '⚔️ ' + other.name + ' accepted!';
       sheetOnClose = null;
       const m = $('x-main');
       m.classList.remove('hidden'); m.disabled = false; m.className = 'big-btn green';
@@ -949,7 +950,7 @@ const Extras = (function () {
     Board.weekly('last', function (list) {
       if (!list) { done(false); return; }                       // offline: try again next time
       s.wkPaid = lw; Game.persist();
-      const k = list.findIndex(function (p) { return p.id === s.pid; });
+      const k = list.filter(function (p) { return !p.bot; }).findIndex(function (p) { return p.id === s.pid; });   // computer players never take a prize
       if (k < 0 || k > 2) { done(false); return; }
       const prize = WEEKLY_PRIZES[k];
       const body = el('div', 'race-box');
@@ -982,9 +983,21 @@ const Extras = (function () {
     }, function () { done(false); });                     // offline: try again next time
   }
   // after the loading screen: race link first, then a weekly prize, otherwise the daily streak
+  // a new player's welcome reward (the coins are already in their balance)
+  function welcome(next) {
+    const s = S();
+    if (!s.welcome) { next(); return; }
+    const coins = typeof s.welcome === 'number' ? s.welcome : Game.START_COINS;
+    const body = el('div', 'race-box');
+    body.appendChild(el('div', 'race-vs', 'Welcome, Explorer! Your adventure begins with ' + coins + ' free coins.'));
+    sheet({ icon: '🎁', title: 'WELCOME!', body: body,
+      main: { text: 'START · +' + coins + ' 🪙', cls: 'green', action: function () {
+        delete S().welcome; Game.persist(); closeSheet(); reward(coins); setTimeout(next, 900);
+      } } });
+  }
   function onStart() {
     applySkin();
-    if (!joinFromLink()) setTimeout(function () { weeklyCheck(function (shown) { if (!shown) showStreak(); }); }, 300);
+    if (!joinFromLink()) setTimeout(function () { welcome(function () { weeklyCheck(function (shown) { if (!shown) showStreak(); }); }); }, 300);
     checkInbox(true);
     setInterval(function () { if (!document.hidden) checkInbox(false); }, 60000);
   }

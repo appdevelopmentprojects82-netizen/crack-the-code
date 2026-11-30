@@ -24,7 +24,7 @@
 const LEADERBOARD_URL = 'https://code-quest-bf804-default-rtdb.firebaseio.com';
 const LEADERBOARD_SIZE = 100;     // how many players the all-time list shows
 const WEEKLY_SIZE = 50;           // how many players the weekly list shows
-const WEEKLY_PRIZES = [10000, 5000, 2500];   // coins for 1st, 2nd and 3rd of each week
+const WEEKLY_PRIZES = [5000, 2500, 1000];    // coins for the 1st, 2nd and 3rd REAL player of each week
 const BOT_COUNT = 100;            // computer players
 const BOT_TOP_LEVEL = 203;        // the best computer player's level
 const BOT_START_DAY = '2026-11-29';  // computer players have their starting levels on this day (UTC)...

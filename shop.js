@@ -7,8 +7,9 @@
    Exchange rates come from open.er-api.com (free, refreshed once a day);
    if that can't be reached the built-in rates below are used.
 
-   PROMOTION: PROMO_PERCENT shows every price as a discount: the full price
-   (price / (1 - 50%)) is crossed out with "-50%" above it. 0 = no promotion.
+   PROMOTION: only a genuine promotion with a start and end date shows a
+   discount (PROMO below). Outside those dates, or with percent 0, prices are
+   shown as they are: no permanent crossed-out "original" prices.
 
    PAYMENTS: not connected yet. While TEST_PURCHASES is true every "buy" is
    a free, simulated purchase (no money is taken) so testers can try the shop.
@@ -18,14 +19,18 @@
    Apple ID or Google account, which is what "Restore purchases" uses.
    ========================================================================== */
 const PRODUCTS = [
-  { id: 'coins_1000',  coins: 1000,  usd: 1.99 },
-  { id: 'coins_5000',  coins: 5000,  usd: 7.99,  tag: 'POPULAR' },
-  { id: 'coins_10000', coins: 10000, usd: 13.99, tag: 'BEST VALUE' },
+  { id: 'coins_500',   name: 'Pocket Coins',    coins: 500,   usd: 0.99 },
+  { id: 'coins_1000',  name: 'Starter Pack',    coins: 1000,  usd: 1.99 },
+  { id: 'coins_3000',  name: 'Explorer Pack',   coins: 3000,  usd: 4.99 },
+  { id: 'coins_5000',  name: 'Adventurer Pack', coins: 5000,  usd: 7.99 },
+  { id: 'coins_10000', name: 'Treasure Pack',   coins: 10000, usd: 13.99 },
+  { id: 'coins_25000', name: 'Royal Treasury',  coins: 25000, usd: 29.99, tag: 'BEST VALUE' },   // most coins per dollar
   { id: 'remove_ads',  noAds: true,  usd: 7.99 }
 ];
 const PAYMENTS_LIVE = false;
 const TEST_PURCHASES = true;     // simulated purchases for testing
-const PROMO_PERCENT = 50;         // shown as "-50%" with the full price crossed out
+// a genuine promotion: percent off, from/to (ISO dates, UTC), and which products ([] = all). None now.
+const PROMO = { percent: 0, from: '', to: '', products: [] };
 
 // Used only when the live exchange rates can't be loaded (units per 1 US dollar).
 const FALLBACK_RATES = {
@@ -133,13 +138,22 @@ const Prices = (function () {
   }
 
   // the crossed-out full price for the promotion
-  function was(usd) {
-    if (!(PROMO_PERCENT > 0)) return '';
+  // a discount is shown only while a real, dated promotion is running for that product
+  function promoPercent(p) {
+    const t = Date.now();
+    if (!(PROMO.percent > 0) || !PROMO.from || !PROMO.to) return 0;
+    if (t < Date.parse(PROMO.from) || t >= Date.parse(PROMO.to)) return 0;
+    if (PROMO.products.length && (!p || PROMO.products.indexOf(p.id) < 0)) return 0;
+    return PROMO.percent;
+  }
+  function was(usd, p) {
+    const pc = promoPercent(p);
+    if (!pc) return '';
     const now = charm(usd * (rates[currency] || 1), currency);
-    return format(charm(now / (1 - PROMO_PERCENT / 100) + 1e-6, currency), currency);
+    return format(charm(now / (1 - pc / 100) + 1e-6, currency), currency);
   }
 
-  return Server.dev({ local: local, was: was, refresh: refresh, currency: function () { return currency; } },
+  return Server.dev({ local: local, was: was, promoPercent: promoPercent, refresh: refresh, currency: function () { return currency; } },
                     { _charm: charm, _set: function (c) { if (rates[c]) currency = c; } });   // developer tools only
 })();
 

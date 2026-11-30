@@ -470,12 +470,12 @@ h1 small { font-size: 15px; letter-spacing: 6px; color: var(--text); }
 .shop-box .shop-icon.p3 .coin:nth-child(1) { left: -2px; top: 14px; } .shop-box .shop-icon.p3 .coin:nth-child(2) { left: 22px; top: 14px; }
 .shop-box .shop-icon.p3 .coin:nth-child(3) { left: 10px; top: -4px; }
 .box-title { font-size: 24px; font-weight: 900; line-height: 1.1; margin-top: 4px; }
-.shop-box small { font-size: 11px; font-weight: 900; letter-spacing: 2px; opacity: .7; }
+.shop-box small { font-size: 11px; font-weight: 900; letter-spacing: 1px; opacity: .7; white-space: nowrap; }
 .promo { min-height: 38px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; margin: 6px 0 6px; }
 .promo .off { background: #d61e3c; color: #fff; font-size: 13px; font-weight: 900; padding: 1px 8px; border-radius: 6px; letter-spacing: 1px;
   box-shadow: 0 2px 0 #7a0d20; }
 .promo s { font-size: 14px; font-weight: 800; color: #8a6a4a; margin-top: 3px; text-decoration-color: #d61e3c; text-decoration-thickness: 2px; }
-.shop-box .price-btn { width: 100%; min-width: 0; font-size: 16px; }
+.shop-box .price-btn { width: 100%; min-width: 0; font-size: 16px; margin-top: auto; }   /* buttons line up even if a name wraps */
 .shop-box .tag { right: 50%; transform: translateX(50%); top: -12px; white-space: nowrap; }
 .shop-free { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 18px; text-align: left; color: #fff;
   background: linear-gradient(#3fd27a, #1f9a4f); border: 3px solid #fff; box-shadow: 0 5px 0 #0f5e2e, 0 8px 14px rgba(0,0,0,.35); }
@@ -1069,3 +1069,9 @@ input, textarea, select { font-size: 16px !important; }
 
 /* no connection to the game server: sits above everything */
 #net-screen.modal { z-index: 200; }     /* above every pop-up and the loading screen */
+
+/* computer players are always labelled (leaderboards and matches): a badge on their picture */
+.rank-row .pfp { position: relative; }
+.pfp .bot-tag { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 4px; border-radius: 5px;
+  font-style: normal; font-size: 8px; font-weight: 900; line-height: 12px; letter-spacing: .5px;
+  background: #34495e; color: #fff; border: 1px solid rgba(255,255,255,.6); z-index: 1; }

@@ -17,7 +17,7 @@ const EXTRA_TRIES      = 2;     // locked extra rows, opened with an ad or coins
 const EXTRA_TRY_PRICE  = 100;   // coins for one extra try
 const PAR_SECONDS_PER_DIGIT = 25;   // normal time for a level: 25 s per digit (more time = one star less)
 const WIN_COINS        = 40;    // coins for winning a level (an ad doubles them)
-const START_COINS      = 0;     // coins a new player starts with
+const START_COINS      = 500;   // coins a new player starts with (once per player; with the server: a ledger entry)
 const HINT_PACK_PRICE  = 1500;  // coins for a pack of hints
 const HINT_PACK_SIZE   = 3;     // hints in one pack
 const ELIM_PACK_PRICE  = 1500;  // coins for a pack of eliminates (each removes 3 wrong digits from the keypad)
@@ -27,31 +27,33 @@ const TOOL_AD_SECONDS  = 60;    // ad time (1 minute) for 1 free hint or 1 free 
 const ELIMINATE_DIGITS = 3;
 const PICTURES         = 5;     // pictures/1.jpg ... 5.jpg, one per level, repeating
 const LIVES_MAX        = 5;     // losing a level costs one life
-const LIFE_REFILL_PRICE = 1500; // coins to fill all lives again
-const LIFE_REGEN_MINUTES = 240; // one free life comes back every 4 hours (0 = never)
+const LIFE_REFILL_PRICE = 1000; // coins to fill all lives again
+const LIFE_REGEN_MINUTES = 90;  // one free life comes back every 90 minutes (0 = never); 0 -> 5 in 7 h 30 min
 const AD_COINS         = 100;   // coins for watching an ad from the home page or shop
 // USER CODE: 8 letters/digits (no I or O, they look like 1 and 0), e.g. 1A2356C2
 const USER_CODE_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 function userCode(rand) { let c = ''; for (let i = 0; i < 8; i++) c += USER_CODE_CHARS[Math.floor(rand() * USER_CODE_CHARS.length)]; return c; }
 // DAILY PUZZLE and RACE A FRIEND: same code for everyone, no hints, no lives used
-const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 100;
+const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 150;
 const RACE_DIGITS  = 4, RACE_TRIES  = 6;
 const RACE_FEE = 100, RACE_MAX = 10;   // entry coins per player; the winner takes them all (ties share)
-// DAILY REWARDS: 50 coins just for logging in, then levels won today -> coins (300 a day in total). Resets at midnight.
+// DAILY REWARDS: 50 coins just for logging in, then levels won today -> coins (375 more a day). Resets at midnight UTC.
 // inf = minutes of unlimited lives, saved for the player to switch on when they like
 const DAILY_TARGETS = [
   { levels: 0,  coins: 50, login: true },
-  { levels: 5,  coins: 50, inf: 5 },
-  { levels: 10, coins: 50, inf: 15 },
-  { levels: 15, coins: 50 },
-  { levels: 20, coins: 100, inf: 30 }
+  { levels: 5,  coins: 50,  inf: 5 },
+  { levels: 10, coins: 75,  inf: 15 },
+  { levels: 15, coins: 100 },
+  { levels: 20, coins: 150, inf: 30 }
 ];
 const INF_PASSES = [5, 15, 30];      // the unlimited-lives lengths (minutes)
-// WATCH & EARN: ads watched today -> coins (550 a day in total). Resets at midnight.
+// WATCH & EARN: every ad watched today gives coins, up to 5 ads (350 a day in total). Resets at midnight UTC.
 const AD_LADDER = [
   { ads: 1, coins: 50 },
-  { ads: 3, coins: 200 },
-  { ads: 5, coins: 300 }
+  { ads: 2, coins: 50 },
+  { ads: 3, coins: 75 },
+  { ads: 4, coins: 50 },
+  { ads: 5, coins: 125 }
 ];
 // Levels never run out.
 
@@ -111,7 +113,7 @@ const Game = (function () {
   function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* ignore */ }
-    if (!s || !(s.level >= 1)) s = { level: 1, stars: 0, cur: null, seenHelp: false };
+    if (!s || !(s.level >= 1)) s = { level: 1, stars: 0, cur: null, seenHelp: false, welcome: !SRV };   // a new player: show the welcome reward
     if (typeof s.coins !== 'number') { s.coins = START_COINS; s.hints = 0; }   // the old free hints are gone
     if (typeof s.hints !== 'number') s.hints = 0;
     if (typeof s.elims !== 'number') s.elims = 0;          // free eliminates (from star chests)
@@ -228,6 +230,7 @@ const Game = (function () {
   function connect() {
     return Server.call('game-sync').then(function (r) {
       applyView(r.view);
+      if (r.result && r.result.starter) { save.welcome = r.result.starter; store(); }   // the starter coins were just given (once ever)
       ready = true;
       if (!(r.view.profile && r.view.profile.name)) {      // a new player: send the name made on this phone
         Server.call('profile-set', { name: save.name, avatar: 0 }, { quiet: true }).then(function (p) { applyView(p.view, true); }, function () { /* keeps the default */ });
@@ -1063,7 +1066,7 @@ const Game = (function () {
         text: 'You have ' + MAX_TRIES + ' tries. Tap UNLOCK for up to ' + EXTRA_TRIES + ' more — watch an ad or pay ' + EXTRA_TRY_PRICE + ' 🪙.' },
       lv && { el: '#hint-btn', title: 'HINTS', text: 'Stuck? A hint shows one digit in its place.' },
       lv && { el: '#elim-btn', title: 'ELIMINATE 🪄', text: 'Takes ' + ELIMINATE_DIGITS + ' digits that are not in the code off the keypad.' },
-      lv && { el: '#lives-chip', title: 'LIVES', text: 'Losing a level costs a life ❤️. One comes back every ' + (LIFE_REGEN_MINUTES / 60) + ' hours.' }
+      lv && { el: '#lives-chip', title: 'LIVES', text: 'Losing a level costs a life ❤️. One comes back every ' + LIFE_REGEN_MINUTES + ' minutes.' }
     ].filter(Boolean), function () { save.seenHelp = true; if (lv) save.seen.elim = true; store(); if (onEnd) onEnd(); });
   }
   function once(key, steps, onEnd) {
@@ -1331,7 +1334,7 @@ const Game = (function () {
     inProgress: function () { const c = save.cur; return !!c && !c.done && (c.guesses.length > 0 || (c.entry || []).length > 0); },
     toast: toast, musicHooks: musicHooks, LIVES_MAX: LIVES_MAX, LIFE_REFILL_PRICE: LIFE_REFILL_PRICE, AD_COINS: AD_COINS,
     HINT_PACK_PRICE: HINT_PACK_PRICE, HINT_PACK_SIZE: HINT_PACK_SIZE,
-    DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
+    START_COINS: START_COINS, DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
     // testing helpers
     noAds: function () { return !!save.noAds; }
   }, {                                 // test shortcuts: developer tools only (server.js)

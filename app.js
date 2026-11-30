@@ -447,19 +447,19 @@ const App = (function () {
       if (p.tag) { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = p.tag; box.appendChild(tg); }
       const ic = document.createElement('div'); ic.className = 'shop-icon';
       if (p.coins) {
-        const n = p.coins >= 10000 ? 3 : p.coins >= 5000 ? 2 : 1;
+        const n = p.coins >= 10000 ? 3 : p.coins >= 3000 ? 2 : 1;
         ic.classList.add('pile', 'p' + n);
         for (let k = 0; k < n; k++) { const c = document.createElement('i'); c.className = 'coin'; ic.appendChild(c); }
       } else ic.textContent = '🚫';
       box.appendChild(ic);
       const t = document.createElement('b'); t.className = 'box-title';
       t.textContent = p.coins ? p.coins.toLocaleString() : 'NO ADS'; box.appendChild(t);
-      const sub = document.createElement('small'); sub.textContent = p.coins ? 'COINS' : 'BETWEEN LEVELS'; box.appendChild(sub);
+      const sub = document.createElement('small'); sub.textContent = p.coins ? (p.name || 'COINS').toUpperCase() : 'BETWEEN LEVELS'; box.appendChild(sub);
       const owned = p.noAds && s.noAds;
       const promo = document.createElement('div'); promo.className = 'promo';
-      const was = Prices.was(p.usd);
+      const was = Prices.was(p.usd, p);
       if (was && !owned) {
-        const off = document.createElement('span'); off.className = 'off'; off.textContent = '-' + PROMO_PERCENT + '%'; promo.appendChild(off);
+        const off = document.createElement('span'); off.className = 'off'; off.textContent = '-' + Prices.promoPercent(p) + '%'; promo.appendChild(off);
         const st = document.createElement('s'); st.textContent = was; promo.appendChild(st);
       }
       box.appendChild(promo);
@@ -575,6 +575,7 @@ const App = (function () {
     const n = document.createElement('span'); n.className = 'rk'; n.textContent = k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1;
     const pic = document.createElement('div'); pic.className = 'pfp'; avatarHTML(pic, p.avatar);
     const nm = document.createElement('b'); nm.className = 'rn'; nm.textContent = p.name;
+    if (p.bot) { const t = document.createElement('i'); t.className = 'bot-tag'; t.textContent = 'BOT'; t.title = 'Computer player'; pic.appendChild(t); }   // always labelled
     const lv = document.createElement('span'); lv.className = 'rl'; lv.textContent = a;
     const st = document.createElement('span'); st.className = 'rs'; st.textContent = b;
     [n, pic, nm, lv, st].forEach(function (x) { r.appendChild(x); });
