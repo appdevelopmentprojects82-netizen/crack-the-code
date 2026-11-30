@@ -174,18 +174,20 @@ const Game = (function () {
     save.daily = { day: d.day, wins: d.wins || 0, claimed: claimed, v2: true };
     save.streak = v.streak || {};
     if (v.profile && v.profile.name) { save.name = v.profile.name; save.avatar = v.profile.avatar || 0; }
+    if (v.profile && v.profile.code) save.code = v.profile.code;      // your friend code (made by the server)
+    if (Server.uid()) save.pid = Server.uid();                        // your id on boards and in matches
+    if (v.week) { save.wk = v.week.k; save.ww = v.week.n; }
+    save.dp = v.dp ? fromServer(v.dp, save.dp, mode === 'daily') : save.dp && save.dp.srv && save.dp.day === utcDay() ? save.dp : null;
     if (!keepCur) setCur(v.cur);
     store();
   }
   // the level as the server shows it: digits only where the player has seen them,
   // and every guess with its colour already worked out (veiled/frozen/fogged included)
-  function setCur(p) {
-    if (!p || p.mode !== 'level') { save.cur = null; return; }
-    const old = save.cur;
-    const same = old && old.srv && old.level === p.level && !p.done && old.guesses.length === p.rows.length;
+  function fromServer(p, old, onScreen) {
+    const same = old && old.srv && old.level === p.level && (old.day || null) === (p.day || null) && (old.id || null) === (p.id || null) && !p.done && old.guesses.length === p.rows.length;
     const elim = p.elim || [];
-    save.cur = {
-      srv: true, level: p.level, code: p.code || p.digits,
+    const c = {
+      srv: true, level: p.level, day: p.day || undefined, id: p.id || undefined, code: p.code || p.digits,
       guesses: p.rows.map(function (r) { return r.map(function (x) { return x.d; }); }),
       kinds: p.rows.map(function (r) { return r.map(function (x) { return x.k; }); }),
       revealed: p.revealed || [], locks: p.locks || {}, extra: p.extra || 0, base: p.base, extras: !!p.extras,
@@ -194,8 +196,11 @@ const Game = (function () {
       open: p.open || {}, known: p.known || {}, webHave: p.webHave || 0, paid: true,
       startedAt: Date.now() - (p.clock || 0), pausedAt: p.paused ? Date.now() : undefined
     };
-    if (playing && mode === 'level') entry = save.cur.entry.slice();
+    if (onScreen && playing) entry = c.entry.slice();
+    return c;
   }
+  function setCur(p) { save.cur = p && p.mode === 'level' ? fromServer(p, save.cur, mode === 'level') : null; }
+  function setRace(id, p) { if (p) save.races[id] = fromServer(p, save.races[id], mode === 'race' && raceId === id); }
   // a call that went wrong: no internet -> the connect screen (server.js); otherwise a short message
   const SAY = {
     'not-enough-coins': 'Not enough coins', 'no-lives': 'You are out of lives!', 'no-hints': 'No hints left',
@@ -647,18 +652,20 @@ const Game = (function () {
   function srvSubmit() {
     const guess = entry.slice();
     busy = true;
-    Server.call('level-guess', { digits: guess }).then(function (r) {
+    const name = mode === 'daily' ? 'daily-guess' : mode === 'race' ? 'match-guess' : 'level-guess';
+    const data = mode === 'race' ? { id: raceId, digits: guess } : { digits: guess };
+    Server.call(name, data).then(function (r) {
       const keepLocks = wasOpen;
       entry = [];
-      if (save.cur) save.cur.entry = [];
-      applyView(r.view);
-      const c = save.cur;
+      if (C()) C().entry = [];
+      applyView(r.view, mode !== 'level');
+      if (mode === 'race' && r.match) setRace(raceId, r.match.mine);
+      const c = C();
       entry = [];
       flipRow = c.guesses.length - 1;
-      if (c.done === 'won') {           // the server counted the win once; the app only celebrates it
+      if (c.done === 'won' && mode === 'level') {   // the server counted the win (and this week's levels) once; the app only celebrates it
         const d = daily();
         if (DAILY_TARGETS.some(function (t) { return t.levels === d.wins; })) setTimeout(function () { toast('🎯 Daily target reached!'); }, 900);
-        if (typeof App !== 'undefined' && App.onWin) App.onWin();
       }
       render();
       wasOpen = keepLocks;
@@ -995,7 +1002,7 @@ const Game = (function () {
   function finishSpecial(won) {
     const c = C();
     const isDaily = mode === 'daily', id = raceId;
-    if (!c.paid) {
+    if (!c.paid && !c.srv) {
       c.paid = true;
       if (won && isDaily) { save.coins += DAILY_COINS; stat('dailies'); }
       store();
@@ -1216,7 +1223,8 @@ const Game = (function () {
   let playing = false;
   function open(which, id) {
     regenLives();
-    if (SRV && which && which !== 'level') { comingSoon(); return false; }   // daily puzzle and matches: phase 3
+    if (SRV && which === 'daily') return openDaily();
+    if (SRV && which === 'race') return openRace(id);
     if (SRV) return openSrv();
     mode = which || 'level';
     raceId = id || null;
@@ -1250,6 +1258,36 @@ const Game = (function () {
     }, function (e) { failed(e); App.home(); });
     return true;
   }
+  // today's daily puzzle from the server (the code stays on the server until you finish)
+  function openDaily() {
+    if (!ready) { Server.offline(connect); return false; }
+    const dp = save.dp;
+    if (dp && dp.srv && dp.day === utcDay() && dp.done) { Extras.dailyBoard(); return false; }
+    mode = 'daily'; raceId = null;
+    if (dp && dp.srv && dp.day === utcDay()) return show(dp);
+    $('code').innerHTML = ''; $('grid').innerHTML = '';
+    Server.call('daily-start').then(function (r) {
+      applyView(r.view, true);
+      if (mode === 'daily' && save.dp) show(save.dp); else if (mode === 'daily') App.home();
+    }, function (e) { failed(e); App.home(); });
+    return true;
+  }
+  // your turn in a match (you have already paid to join it); the clock starts now
+  function openRace(id) {
+    if (!ready) { Server.offline(connect); return false; }
+    mode = 'race'; raceId = id;
+    $('code').innerHTML = ''; $('grid').innerHTML = '';
+    Server.call('match-play', { id: id }).then(function (r) {
+      applyView(r.view, true);
+      if (r.match) setRace(id, r.match.mine);
+      const c = save.races[id];
+      if (mode !== 'race' || raceId !== id) return;
+      if (!c) { App.home(function () { Extras.raceResult(id); }); return; }
+      if (c.done) { mode = 'level'; App.home(function () { Extras.raceResult(id); }); return; }   // already played
+      show(c);
+    }, function (e) { failed(e); App.home(); });
+    return true;
+  }
   function comingSoon() { toast('⏳ Coming in the next update'); }
   function show(p) {
     playing = true;
@@ -1257,6 +1295,7 @@ const Game = (function () {
     entry = (p.entry || []).slice();
     render();
     if (p.done === 'won') win();
+    else if (p.done === 'lost' && mode !== 'level') lose();
     else if (!p.done && p.guesses.length >= allowed(p)) offerExtra(true);
     else if (mode === 'level' && p.guesses.length === 0) bossIntro();
     maybeTour();

@@ -39,8 +39,14 @@ const Board = (function () {
     if (Server.devTools) { try { u = localStorage.getItem('ctcm-lb-url') || u; } catch (e) { /* ignore */ } }   // testing override (developer tools only)
     return u.replace(/\/+$/, '');
   }
-  // with the game server on, the old open leaderboard is not used (server boards come in phase 3)
-  function on() { return !(typeof Server !== 'undefined' && Server.on) && !!base() && !!window.fetch; }
+  // with the game server on, everything here comes from the server (written only by it);
+  // the old open database is not used at all
+  const SRV = typeof Server !== 'undefined' && Server.on;
+  function on() { return SRV || (!!base() && !!window.fetch); }
+  // a quiet server call: done(result) or done(undefined) when offline / refused
+  function ask(name, data, done) {
+    Server.call(name, data || {}, { quiet: true }).then(function (r) { done(r); }, function () { done(undefined); });
+  }
 
   // ======================= COMPUTER PLAYERS ================================
   // a fixed random number maker: the same seed always gives the same numbers
@@ -141,7 +147,7 @@ const Board = (function () {
   let last = '';
   // send this player's entry (only when something changed)
   function push(s) {
-    if (!on()) return;
+    if (SRV || !on()) return;                 // the server publishes your entry itself
     weekRoll(s);
     const me = { name: s.name, code: s.code, avatar: s.avatar, level: s.level, stars: s.stars, wins: s.wins, at: Date.now(),
                  wk: s.wk, ww: s.ww || 0, pwk: s.pwk || '', pww: s.pww || 0 };
@@ -181,6 +187,15 @@ const Board = (function () {
 
   // ---- all-time board: done(top list, full list) - best first ----
   function load(done) {
+    if (SRV) {
+      ask('board-get', { which: 'all' }, function (r) {
+        if (!r) { done(null); return; }
+        const humans = r.list.map(function (p) { return { id: p.id, code: p.code, name: p.name, avatar: p.avatar, level: p.level, stars: p.stars }; });
+        const list = fill(humans, bots().slice(), LEADERBOARD_SIZE, function (a, b) { return b.level - a.level || b.stars - a.stars; });
+        done(list.slice(0, LEADERBOARD_SIZE), list);
+      });
+      return;
+    }
     get('/players', function (all) {
       if (all === undefined || all === null && !on()) { done(null); return; }
       const humans = Object.keys(all || {}).map(function (id) { return human(id, all[id]); });
@@ -192,6 +207,15 @@ const Board = (function () {
   function weekly(which, done) {
     const key = which === 'last' ? lastWeekKey() : weekKey();
     const end = which === 'last' ? weekStart(key) + 7 * 86400000 : Date.now();
+    if (SRV) {
+      ask('board-get', { which: which === 'last' ? 'last' : 'week' }, function (r) {
+        if (!r) { done(null); return; }
+        const humans = r.list.filter(function (p) { return p.score > 0; });
+        const bl = bots().map(function (b) { return Object.assign({ score: botWeek(b, r.week, end) }, b); }).filter(function (b) { return b.score > 0; });
+        done(fill(humans, bl, WEEKLY_SIZE, function (a, b) { return b.score - a.score || b.level - a.level; }).slice(0, WEEKLY_SIZE), r.week);
+      });
+      return;
+    }
     get('/players', function (all) {
       if (all === undefined || all === null && !on()) { done(null); return; }
       const humans = Object.keys(all || {}).map(function (id) { return human(id, all[id]); }).map(function (p) {
@@ -211,6 +235,7 @@ const Board = (function () {
 
   // ---- friends: find a player by their user code (usernames can be the same for many players) ----
   function findByCode(code, done) {
+    if (SRV) { ask('social-find', { code: code }, function (r) { done(r === undefined ? undefined : r.player); }); return; }
     players(function (all) {
       if (all === null) { done(undefined); return; }
       const want = String(code).replace(/\s+/g, '').toUpperCase();
@@ -220,6 +245,16 @@ const Board = (function () {
   }
   // everyone (real and computer players) as { id: entry }
   function players(done) {
+    if (SRV) {                                 // with the server: your friends (with their levels) and the computer players
+      ask('social-get', {}, function (r) {
+        if (!r) { done(null); return; }
+        const out = {};
+        bots().forEach(function (b) { out[b.id] = b; });
+        r.friends.forEach(function (f) { out[f.id] = f; });
+        done(out);
+      });
+      return;
+    }
     get('/players', function (all) {
       if (all === undefined) { done(null); return; }
       const out = {};
@@ -238,16 +273,28 @@ const Board = (function () {
   }
 
   // ---- messages between players (race invites, "added you as a friend") ----
-  function inbox(pid, done) { get('/inbox/' + encodeURIComponent(pid), function (m) { done(m === undefined ? null : m || {}); }); }
+  function inbox(pid, done) {
+    if (SRV) { ask('social-get', {}, function (r) { done(r ? r.inbox || {} : null); }); return; }
+    get('/inbox/' + encodeURIComponent(pid), function (m) { done(m === undefined ? null : m || {}); });
+  }
   function send(toPid, msgId, msg, done) {
-    if (isBot(toPid)) { if (done) done(true); return; }          // computer players have no inbox
+    if (SRV || isBot(toPid)) { if (done) done(true); return; }   // the server sends messages; computer players have no inbox
     put('/inbox/' + encodeURIComponent(toPid) + '/' + msgId, msg, done);
   }
-  function unsend(pid, msgId) { del('/inbox/' + encodeURIComponent(pid) + '/' + msgId); }
+  function unsend(pid, msgId) {
+    if (SRV) { if (pid === Server.uid()) ask('social-dismiss', { msg: msgId }, function () {}); return; }   // only your own messages
+    del('/inbox/' + encodeURIComponent(pid) + '/' + msgId);
+  }
 
   // ---- daily puzzle: fewest tries first, then fastest ----
-  function dailyPush(day, pid, me) { put('/daily/' + day + '/' + encodeURIComponent(pid), me); }
+  function dailyPush(day, pid, me) { if (!SRV) put('/daily/' + day + '/' + encodeURIComponent(pid), me); }
   function dailyLoad(day, done) {
+    if (SRV) {
+      ask('daily-board', {}, function (r) {
+        done(r ? r.list.map(function (p) { return { id: p.id, name: p.name, avatar: p.avatar, tries: p.tries, ms: p.ms, done: true, paid: true, fin: 0 }; }) : null);
+      });
+      return;
+    }
     get('/daily/' + day, function (all) {
       if (all === undefined) { done(null); return; }
       const list = Object.keys(all || {}).map(function (id) { return Object.assign({ id: id }, clean(all[id])); });
@@ -260,6 +307,11 @@ const Board = (function () {
   function raceCreate(id, race, done) { put('/races/' + id, race, done); }
   function raceCancel(id) { del('/races/' + id); }
   function raceGet(id, done) {
+    if (SRV) {                                 // the server's match record (results by the server clock)
+      Server.call('match-get', { id: id }, { quiet: true }).then(function (r) { done(r.match || null); },
+        function (e) { done(e && e.code === 'bad-match' ? null : undefined); });
+      return;
+    }
     get('/races/' + id, function (r) {
       if (r === undefined) { done(undefined); return; }
       if (!r) { done(null); return; }

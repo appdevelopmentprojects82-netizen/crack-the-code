@@ -310,15 +310,35 @@ const Extras = (function () {
   // ======================= FRIENDS ========================================
   function friends() { const s = S(); if (!s.friends) s.friends = {}; return s.friends; }
   function isFriend(pid) { return !!friends()[pid]; }
-  function addFriend(p, quiet) {
+  function addFriend(p, quiet, after) {
     if (!p || !p.id || p.id === S().pid) return;
+    if (Game.srv) {                                   // the server keeps your friends and sends them the message
+      Server.call('social-add', { id: p.id }).then(function () {
+        friends()[p.id] = { name: p.name, avatar: p.avatar || 0, level: p.level || 1 }; Game.persist();
+        if (!quiet) { Sounds.play('correct'); Game.toast('👥 ' + p.name + ' added as a friend!'); }
+        if (after) after();
+      }, function (e) { Game.failed(e); });
+      return;
+    }
     friends()[p.id] = { name: p.name, avatar: p.avatar || 0 };
     Game.persist();
     // let them know (they can add you back)
     Board.send(p.id, 'f_' + S().pid, { type: 'friend', from: me(), at: Date.now() });
     if (!quiet) { Sounds.play('correct'); Game.toast('👥 ' + p.name + ' added as a friend!'); }
   }
-  function removeFriend(pid) { delete friends()[pid]; Game.persist(); }
+  function removeFriend(pid) {
+    delete friends()[pid]; Game.persist();
+    if (Game.srv) Server.call('social-remove', { id: pid }).catch(function (e) { Game.failed(e); });
+  }
+  // with the server: your friends list (and their levels) comes from the server
+  function syncFriends(done) {
+    Server.call('social-get', {}, { quiet: true }).then(function (r) {
+      const s = S(); s.friends = {};
+      r.friends.forEach(function (f) { s.friends[f.id] = { name: f.name, avatar: f.avatar || 0, level: f.level || 1 }; });
+      inboxCache = r.inbox || {};
+      Game.persist(); done(true);
+    }, function () { done(false); });
+  }
   function me() { const s = S(); return { pid: s.pid, name: s.name, avatar: s.avatar }; }
 
   // tapping a player on the leaderboard
@@ -337,7 +357,12 @@ const Extras = (function () {
 
   // the friends window: add by username, messages, your friends
   let inboxCache = {};
-  function openFriends() {
+  function openFriends(synced) {
+    if (Game.srv && !synced) {
+      sheet({ icon: '👥', title: 'FRIENDS', body: el('div', 'rank-wait', 'LOADING…') });
+      syncFriends(function () { openFriends(true); });
+      return;
+    }
     const body = el('div', 'fr-box');
     // add by user code (shown in each player's profile)
     body.appendChild(el('div', 'field-label', 'ADD A FRIEND BY USER CODE'));
@@ -357,7 +382,7 @@ const Extras = (function () {
         if (p === undefined) { msg.textContent = 'Offline — try again later'; return; }
         if (!p) { msg.textContent = 'No player has the code ' + code; return; }
         if (isFriend(p.id)) { msg.textContent = p.name + ' is already your friend'; return; }
-        addFriend(p); openFriends();
+        if (Game.srv) addFriend(p, false, function () { openFriends(); }); else { addFriend(p); openFriends(); }
       });
     };
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
@@ -376,13 +401,14 @@ const Extras = (function () {
       const f = friends()[id];
       const r = rankRow(-1, { id: id, name: f.name, avatar: f.avatar }, '', '');
       const x = el('button', 'fr-x', '✕');
-      x.onclick = function (e) { e.stopPropagation(); removeFriend(id); openFriends(); };
+      x.onclick = function (e) { e.stopPropagation(); removeFriend(id); openFriends(Game.srv); };
       r.appendChild(x);
       list.appendChild(r);
     });
     body.appendChild(list);
     // show their levels
-    Board.players(function (all) {
+    if (Game.srv) ids.forEach(function (id, k) { const r = list.children[k]; if (r && friends()[id].level) r.querySelector('.rl').textContent = 'LV ' + friends()[id].level; });
+    else Board.players(function (all) {
       if (!all) return;
       ids.forEach(function (id, k) {
         const r = list.children[k]; if (!r || !all[id]) return;
@@ -474,7 +500,20 @@ const Extras = (function () {
     const body = el('div', 'race-box');
     const rw = el('div', 'race-reward'); rw.appendChild(el('b', '', 'REWARD')); rw.appendChild(el('span', '', 'Winner takes all coins collected')); body.appendChild(rw);
     const inbox = el('div', 'fr-inbox'); body.appendChild(inbox); fillInbox(inbox);
-    const ids = myRaces();
+    const ids = Game.srv ? [] : myRaces();
+    if (Game.srv) {                                  // your matches from the server (last few days)
+      const list = el('div', 'rank-list small');
+      Server.call('match-list', {}, { quiet: true }).then(function (r) {
+        if (!r.list.length || !document.body.contains(list)) return;
+        list.before(el('div', 'field-label', 'YOUR MATCHES'));
+        r.list.forEach(function (race) {
+          const row = el('button', 'race-row', '⚔️ ' + raceTitle(race) + ' · ' + raceStatus(race).short);
+          row.onclick = function () { raceResult(race.id); };
+          list.appendChild(row);
+        });
+      }, function () { /* offline: no list */ });
+      body.appendChild(list);
+    }
     if (ids.length) {
       body.appendChild(el('div', 'field-label', 'YOUR MATCHES'));
       const list = el('div', 'rank-list small');
@@ -504,6 +543,7 @@ const Extras = (function () {
 
   // ---- race a random player: invite a few real players; if nobody joins in RACE_MATCH_SECONDS, a computer player does ----
   function randomMatch() {
+    if (Game.srv) { srvRandomMatch(); return; }
     const s = S();
     if (s.coins < Game.RACE_FEE) { notEnough(); return; }
     const id = newId();
@@ -581,6 +621,68 @@ const Extras = (function () {
       m.onclick = function () { closeSheet(); App.playMode('race', id); };
     }
   }
+  // the same window with the server: it takes the fee, invites a few real players and,
+  // if nobody joins in 10 seconds, seats a computer player (decided by the server)
+  function srvRandomMatch() {
+    const s = S();
+    if (s.coins < Game.RACE_FEE) { notEnough(); return; }
+    let over = false, id = null, poll = null, asking = false;
+    const body = el('div', 'race-box');
+    const spin = el('div', 'match-spin');
+    const mePic = el('div', 'pfp'); App.avatar(mePic, s.avatar);
+    const them = el('div', 'pfp match-who'); them.appendChild(el('span', 'fig', '❔'));
+    spin.appendChild(mePic); spin.appendChild(el('b', 'match-vs', 'VS')); spin.appendChild(them);
+    body.appendChild(spin);
+    const msg = el('div', 'race-step', 'Finding a player…');
+    body.appendChild(msg);
+    body.appendChild(el('div', 'dp-chips', '🎟️ ' + Game.RACE_FEE + ' 🪙 ENTRY   🏆 WINNER GETS ' + (Game.RACE_FEE * 2) + ' 🪙'));
+    const faces = Board.bots();
+    const shuffle = setInterval(function () { if (over) return; App.avatar(them, faces[Math.floor(Math.random() * faces.length)].avatar); them.classList.add('match-who'); }, 220);
+    const started = Date.now();
+    function stop() { over = true; clearInterval(shuffle); clearInterval(poll); }
+    function cancel() {
+      if (over) return;
+      stop();
+      if (!id) return;                                      // still starting: cancelled when the answer comes
+      Server.call('match-cancel', { id: id }).then(function (r) {
+        Game.applyView(r.view, true); App.update();
+        Game.toast('Search cancelled — ' + Game.RACE_FEE + ' 🪙 back');
+      }, function (e) {
+        if (e && e.code === 'cannot-cancel') Game.toast('⚔️ A player joined — see YOUR MATCHES');
+        else Game.failed(e);
+      });
+    }
+    sheet({ icon: '🎲', title: 'FIND A MATCH', body: body, onClose: cancel,
+      tick: function () { const left = Math.max(0, Math.ceil(RACE_MATCH_SECONDS - (Date.now() - started) / 1000)); if (!over) msg.textContent = 'Finding a player… ' + left; } });
+    $('x-main').classList.add('hidden');
+    Server.call('match-find').then(function (r) {
+      id = r.result.id;
+      Game.applyView(r.view, true); App.update(); remember(id);
+      if (over) { over = false; cancel(); return; }          // the window was closed while starting
+      poll = setInterval(function () {
+        if (over || asking) return;
+        asking = true;
+        Server.call('match-get', { id: id }, { quiet: true }).then(function (g) {
+          asking = false;
+          if (over || !g.match) return;
+          const other = g.match.players.filter(function (p) { return p.id !== S().pid; })[0];
+          if (other) matched(other);
+        }, function () { asking = false; });
+      }, 1000);
+    }, function (e) { stop(); closeSheet(); Game.failed(e); });
+    function matched(other) {
+      if (over) return;
+      stop(); clearInterval(sheetTick);
+      App.avatar(them, other.avatar); them.classList.add('found');
+      Sounds.play('hint'); App.buzz([30, 40, 30]);
+      msg.textContent = '⚔️ ' + other.name + ' accepted!';
+      sheetOnClose = null;
+      const m = $('x-main');
+      m.classList.remove('hidden'); m.disabled = false; m.className = 'big-btn green';
+      coinText(m, '▶ PLAY');
+      m.onclick = function () { closeSheet(); App.playMode('race', id); };
+    }
+  }
   // you finished a race against a computer player: decide its result now (50-50) and let it finish a few seconds later
   const settledRaces = {};
   function settleComputer(id, race, done) {
@@ -614,8 +716,9 @@ const Extras = (function () {
     return { tries: tries, ms: ms };
   }
   // choose who to invite (or all friends at once)
-  function pickFriends() {
+  function pickFriends(synced) {
     if (S().coins < Game.RACE_FEE) { notEnough(); return; }
+    if (Game.srv && synced !== true) { syncFriends(function () { pickFriends(true); }); return; }   // your friends from the server
     const ids = Object.keys(friends());
     const body = el('div', 'race-box');
     body.appendChild(el('div', 'dp-chips', RACE_CHIPS()));
@@ -656,6 +759,14 @@ const Extras = (function () {
   function createRace(invited) {
     const s = S();
     if (s.coins < Game.RACE_FEE) { notEnough(); return; }
+    if (Game.srv) {                                    // the server takes the fee and sends the invites
+      $('x-main').disabled = true;
+      Server.call('match-create', { invite: invited }).then(function (r) {
+        Game.applyView(r.view, true); App.update(); remember(r.result.id);
+        raceStarted(r.result.id, invited);
+      }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+      return;
+    }
     const id = newId();
     $('x-main').disabled = true;
     const race = { by: me(), at: Date.now(), day: Game.utcDay(), fee: Game.RACE_FEE, max: Game.RACE_MAX, invited: invited,
@@ -666,17 +777,20 @@ const Extras = (function () {
       s.coins -= Game.RACE_FEE; Game.persist(); App.update();
       remember(id);
       invited.forEach(function (pid) { Board.send(pid, 'r_' + id, { type: 'race', race: id, day: race.day, from: me(), at: Date.now() }); });
-      const body = el('div', 'race-box');
-      body.appendChild(el('div', 'race-step', invited.length ? '📨 ' + invited.length + ' friend' + (invited.length > 1 ? 's' : '') + ' invited!' : '1️⃣ Send the link to your friends'));
-      const link = el('button', 'race-link', raceLink(id).replace(/^https?:\/\//, ''));
-      link.onclick = function () { copy(raceLink(id)); };
-      body.appendChild(link);
-      const sh = el('button', 'wide-btn', '📤 SHARE LINK'); sh.onclick = function () { shareRace(id); };
-      body.appendChild(sh);
-      body.appendChild(el('div', 'race-step', '⏳ The match ends at midnight — fewest tries wins the pot!'));
-      sheet({ icon: '⚔️', title: 'MATCH STARTED', body: body,
-        main: { text: '▶ PLAY MY TURN', cls: 'green', action: function () { closeSheet(); App.playMode('race', id); } } });
+      raceStarted(id, invited);
     });
+  }
+  function raceStarted(id, invited) {
+    const body = el('div', 'race-box');
+    body.appendChild(el('div', 'race-step', invited.length ? '📨 ' + invited.length + ' friend' + (invited.length > 1 ? 's' : '') + ' invited!' : '1️⃣ Send the link to your friends'));
+    const link = el('button', 'race-link', raceLink(id).replace(/^https?:\/\//, ''));
+    link.onclick = function () { copy(raceLink(id)); };
+    body.appendChild(link);
+    const sh = el('button', 'wide-btn', '📤 SHARE LINK'); sh.onclick = function () { shareRace(id); };
+    body.appendChild(sh);
+    body.appendChild(el('div', 'race-step', '⏳ The match ends at midnight — fewest tries wins the pot!'));
+    sheet({ icon: '⚔️', title: 'MATCH STARTED', body: body,
+      main: { text: '▶ PLAY MY TURN', cls: 'green', action: function () { closeSheet(); App.playMode('race', id); } } });
   }
   // invited / opened a link: pay the entry and play
   function joinRace(id) {
@@ -699,6 +813,13 @@ const Extras = (function () {
             const s = S();
             if (s.coins < fee) { notEnough(); return; }
             $('x-main').disabled = true;
+            if (Game.srv) {                            // the server takes the fee and gives you a seat
+              Server.call('match-join', { id: id }).then(function (r) {
+                Game.applyView(r.view, true); App.update();
+                closeSheet(); App.playMode('race', id);
+              }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+              return;
+            }
             Board.raceSubmit(id, s.pid, { name: s.name, avatar: s.avatar, paid: true, done: false });
             s.coins -= fee; Game.persist(); App.update();
             closeSheet(); App.playMode('race', id);
@@ -722,7 +843,7 @@ const Extras = (function () {
     const allDone = race.players.length > 0 && race.players.every(function (p) { return p.done; });
     const invitedIn = (race.invited || []).every(function (pid) { return race.players.some(function (p) { return p.id === pid; }); });
     const dayOver = race.day && race.day < Game.utcDay();
-    const final = dayOver || (allDone && (race.players.length >= (race.max || Game.RACE_MAX) || ((race.invited || []).length > 0 && invitedIn)));
+    const final = race.status === 'settled' || dayOver || (allDone && (race.players.length >= (race.max || Game.RACE_MAX) || ((race.invited || []).length > 0 && invitedIn)));
     const rank = ranking(race.players);
     const best = rank[0];
     const winners = best ? rank.filter(function (p) { return p.tries === best.tries && p.ms === best.ms; }) : [];
@@ -737,7 +858,7 @@ const Extras = (function () {
       if (race === null) { sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'THIS MATCH WAS NOT FOUND') }); return; }
       remember(id);
       // against a computer player: once you have finished, it finishes a few seconds later
-      if (race.random && !race.settling && race.players.some(function (p) { return Board.isBot(p.id) && !p.set; }) &&
+      if (!Game.srv && race.random && !race.settling && race.players.some(function (p) { return Board.isBot(p.id) && !p.set; }) &&
           race.players.some(function (p) { return p.id === S().pid && p.done; })) {
         settleComputer(id, race, function (ok) { if (ok && !$('x-modal').classList.contains('hidden')) raceResult(id); });
         race.settling = true;
@@ -764,7 +885,14 @@ const Extras = (function () {
         const names = st.winners.map(function (p) { return p.name; }).join(' & ');
         body.appendChild(el('div', 'race-win ' + (st.won ? 'won' : 'lost'),
           st.won ? (st.winners.length > 1 ? '🤝 TIE — YOU SHARE THE POT!' : '🏆 YOU WON THE POT!') : names ? '🏆 ' + names + ' won' : 'Nobody finished'));
-        if (st.won && !s.raceWon[id] && st.share > 0) {
+        if (Game.srv && st.won && !race.claimed && st.share > 0) {
+          main = { text: 'CLAIM REWARD · ' + st.share + ' 🪙', action: function () {
+            $('x-main').disabled = true;
+            Server.call('match-claim', { id: id }).then(function (r) {
+              Game.applyView(r.view, true); closeSheet(); reward(r.result.coins);
+            }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+          } };
+        } else if (!Game.srv && st.won && !s.raceWon[id] && st.share > 0) {
           main = { text: 'CLAIM REWARD · ' + st.share + ' 🪙', action: function () {
             if (s.raceWon[id]) return;
             s.raceWon[id] = true; s.coins += st.share; Game.stat('raceWins'); Game.persist();
@@ -814,6 +942,7 @@ const Extras = (function () {
   // ======================= WEEKLY PRIZES ==================================
   // first visit of a new week: if this player was in last week's top 3, they get a prize
   function weeklyCheck(done) {
+    if (Game.srv) { srvWeeklyCheck(done); return; }
     const s = S(), lw = Board.lastWeekKey();
     Board.weekRoll(s);
     if (s.wkPaid === lw || s.pwk !== lw || !(s.pww > 0)) { done(false); return; }
@@ -834,10 +963,27 @@ const Extras = (function () {
     });
   }
 
+  // with the server: it decides last week's top 3 (once, for everyone) and pays the prize once
+  function srvWeeklyCheck(done) {
+    const s = S(), lw = Board.lastWeekKey();
+    if (s.wkPaid === lw) { done(false); return; }
+    Server.call('rewards-weekly', {}, { quiet: true }).then(function (r) {
+      s.wkPaid = lw; Game.persist();
+      const k = r.result.place;
+      if (!(k >= 0 && k <= 2) || !(r.result.prize > 0)) { Game.applyView(r.view, true); done(false); return; }
+      const body = el('div', 'race-box');
+      body.appendChild(el('div', 'race-vs', ['🥇', '🥈', '🥉'][k] + ' You finished #' + (k + 1) + ' last week!'));
+      if (r.result.levels > 0) body.appendChild(el('div', 'dp-chips', '+' + r.result.levels + ' LEVELS IN ONE WEEK'));
+      sheet({ icon: '🏆', title: 'WEEKLY CHAMPION', body: body,
+        main: { text: 'CLAIM REWARD · ' + r.result.prize.toLocaleString() + ' 🪙', action: function () {
+          Game.applyView(r.view, true); App.update(); closeSheet(); reward(r.result.prize); setTimeout(showStreak, 900);
+        } } });
+      done(true);
+    }, function () { done(false); });                     // offline: try again next time
+  }
   // after the loading screen: race link first, then a weekly prize, otherwise the daily streak
   function onStart() {
     applySkin();
-    if (Game.srv) { setTimeout(showStreak, 300); return; }   // links, weekly prizes and the inbox move to the server in phase 3
     if (!joinFromLink()) setTimeout(function () { weeklyCheck(function (shown) { if (!shown) showStreak(); }); }, 300);
     checkInbox(true);
     setInterval(function () { if (!document.hidden) checkInbox(false); }, 60000);
@@ -846,10 +992,9 @@ const Extras = (function () {
   function init() {
     // the x: close, and tell the window if it wants to know (e.g. stop looking for a race opponent)
     $('x-close').onclick = function () { const f = sheetOnClose; sheetOnClose = null; closeSheet(); if (f) f(); };
-    // with the server on, the daily puzzle, matches and friends come in phase 3
-    $('dp-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else dailyBoard(); };
-    $('race-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else openRaces(); };
-    $('friends-btn').onclick = function () { if (Game.srv) Game.comingSoon(); else openFriends(); };
+    $('dp-btn').onclick = dailyBoard;
+    $('race-btn').onclick = openRaces;
+    $('friends-btn').onclick = function () { openFriends(); };
     $('chest-btn').onclick = openChestScreen;
     $('ach-btn').onclick = openAchievements;
   }
