@@ -75,7 +75,7 @@ const Board = (function () {
       let name;
       do { name = Game.randomName(r); } while (seen[name.toLowerCase()]);
       seen[name.toLowerCase()] = 1;
-      const open = (typeof AVATARS !== 'undefined' ? AVATARS : [{ lvl: 1 }]).map(function (a, k) { return a.lvl <= level ? k : -1; }).filter(function (k) { return k >= 0; });
+      const open = (typeof AVATARS !== 'undefined' ? AVATARS : [{ lvl: 1 }]).map(function (a, k) { return !a.buy && a.lvl <= level ? k : -1; }).filter(function (k) { return k >= 0; });   // free characters only
       const id = (1690000000000 + Math.floor(r() * 4e10)).toString(36) + r().toString(36).slice(2, 8);
       botList.push({ id: id, code: userCode(seeded('code-' + id)), name: name, avatar: open[Math.floor(r() * open.length)] || 0, level: level,
                      base: level, starRate: 1.9 + r() * 0.9, stars: 0, wins: level - 1, bot: true, seed: i });
@@ -190,7 +190,7 @@ const Board = (function () {
     if (SRV) {
       ask('board-get', { which: 'all' }, function (r) {
         if (!r) { done(null); return; }
-        const humans = r.list.map(function (p) { return { id: p.id, code: p.code, name: p.name, avatar: p.avatar, level: p.level, stars: p.stars }; });
+        const humans = r.list.map(function (p) { return { id: p.id, code: p.code, name: p.name, avatar: p.avatar, frame: p.frame, bg: p.bg, level: p.level, stars: p.stars }; });
         const list = fill(humans, bots().slice(), LEADERBOARD_SIZE, function (a, b) { return b.level - a.level || b.stars - a.stars; });
         done(list.slice(0, LEADERBOARD_SIZE), list);
       });
@@ -291,7 +291,7 @@ const Board = (function () {
   function dailyLoad(day, done) {
     if (SRV) {
       ask('daily-board', {}, function (r) {
-        done(r ? r.list.map(function (p) { return { id: p.id, name: p.name, avatar: p.avatar, tries: p.tries, ms: p.ms, done: true, paid: true, fin: 0 }; }) : null);
+        done(r ? r.list.map(function (p) { return { id: p.id, name: p.name, avatar: p.avatar, frame: p.frame, tries: p.tries, ms: p.ms, done: true, paid: true, fin: 0 }; }) : null);
       });
       return;
     }

@@ -179,6 +179,8 @@ const Game = (function () {
     if (v.profile && v.profile.code) save.code = v.profile.code;      // your friend code (made by the server)
     if (Server.uid()) save.pid = Server.uid();                        // your id on boards and in matches
     if (v.week) { save.wk = v.week.k; save.ww = v.week.n; }
+    if (v.style) save.style = v.style;                                // Style Shop: owned and equipped items
+    if (v.econ) save.econ = v.econ;                                   // amounts and prices from the server (display)
     save.dp = v.dp ? fromServer(v.dp, save.dp, mode === 'daily') : save.dp && save.dp.srv && save.dp.day === utcDay() ? save.dp : null;
     if (!keepCur) setCur(v.cur);
     store();
@@ -1152,6 +1154,7 @@ const Game = (function () {
   function confetti() {
     const box = $('confetti');
     box.innerHTML = '';
+    if (typeof Style !== 'undefined' && Style.victory(box)) return;   // a Style Shop victory animation
     const colours = ['#25e06b', '#ffc933', '#ff5c8a', '#4cc9ff', '#ffffff'];
     for (let i = 0; i < 60; i++) {
       const p = document.createElement('i');

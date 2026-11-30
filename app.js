@@ -15,7 +15,7 @@ const AVATARS = [
   { e: '🤖', lvl: 50 },  { e: '👻', lvl: 60 },  { e: '👽', lvl: 70 },  { e: '🎃', lvl: 80 },  { e: '🦄', lvl: 90 },
   { e: '🐲', lvl: 100 }, { e: '🧙', lvl: 115 }, { e: '🥷', lvl: 130 }, { e: '🧛', lvl: 145 }, { e: '🧜', lvl: 160 },
   { e: '🧞', lvl: 175 }, { e: '🦸', lvl: 190 }, { e: '🧟', lvl: 210 }, { e: '💀', lvl: 230 }, { e: '🤴', lvl: 250 }
-];
+].concat(typeof Style !== 'undefined' ? Style.premiumAvatars() : []);   // Style Shop characters: 30, 31, ... (owned only)
 const AVATAR_COLOURS = ['#ff8a3d', '#4cc9ff', '#25c45f', '#c77dff', '#ff5c8a', '#ffd84a'];
 const AVATAR_MOVES = ['bob', 'wiggle', 'bounce', 'tilt', 'pulse'];
 // -----------------------------------------------------------
@@ -111,15 +111,20 @@ const App = (function () {
   // ======================= HOME ===========================================
   let mapLevel = 0, mapSeen = 0;
   window.addEventListener('resize', function () { if (screen === 'home') { mapLevel = 0; update(); } });
-  function avatarHTML(el, i) {
+  // frame: a Style Shop frame id (other players' frames come from the server)
+  function avatarHTML(el, i, frame) {
     const a = AVATARS[i] || AVATARS[0];
-    el.style.setProperty('--av', AVATAR_COLOURS[i % AVATAR_COLOURS.length]);
+    el.style.setProperty('--av', a.buy === 'av_dragon' ? '#ffd84a' : AVATAR_COLOURS[i % AVATAR_COLOURS.length]);
     el.innerHTML = '';
     const f = document.createElement('span');
-    f.className = 'fig ' + AVATAR_MOVES[i % AVATAR_MOVES.length];
+    f.className = 'fig ' + (a.anim === 'float' ? 'st-float' : AVATAR_MOVES[i % AVATAR_MOVES.length]);
     f.textContent = a.e;
     el.appendChild(f);
+    el.classList.toggle('st-glow', a.anim === 'glow');
+    el.classList.toggle('st-shimmer', a.anim === 'shimmer');
+    if (frame) el.dataset.frame = frame; else delete el.dataset.frame;
   }
+  function myFrame() { return typeof Style !== 'undefined' ? Style.equipped('frame') : ''; }
   function update() {
     const s = S();
     Game.regenLives();
@@ -137,7 +142,7 @@ const App = (function () {
     }
     Extras.refreshHome();
     $('home-ad').classList.toggle('ready', Game.adDay().count < Game.AD_LADDER[Game.AD_LADDER.length - 1].ads);
-    avatarHTML($('pfp-btn'), s.avatar);
+    avatarHTML($('pfp-btn'), s.avatar, myFrame());
     const wait = Game.nextLifeIn();
     const note = inf ? '❤️ ∞ Unlimited lives · ' + clock(Game.unlimitedLeft())
       : s.lives <= 0 ? (wait ? '❤️ Next life in ' + clock(wait) : 'Out of lives')
@@ -331,7 +336,8 @@ const App = (function () {
   // ======================= PROFILE ========================================
   function openProfile() {
     const s = S();
-    avatarHTML($('pf-pic'), s.avatar);
+    avatarHTML($('pf-pic'), s.avatar, myFrame());
+    if (typeof Style !== 'undefined') Style.apply();               // your background on the card
     $('pf-name').value = s.name;
     $('pf-code').textContent = s.code;
     $('pf-level').textContent = s.level;
@@ -340,6 +346,7 @@ const App = (function () {
     const grid = $('pf-grid');
     grid.innerHTML = '';
     AVATARS.forEach(function (a, i) {
+      if (a.buy && !(typeof Style !== 'undefined' && Style.owns(a.buy))) return;   // Style Shop characters: only once bought
       const b = document.createElement('button');
       b.className = 'pfp tile';
       const open = s.level >= a.lvl;
@@ -436,10 +443,21 @@ const App = (function () {
   }
 
   // ======================= SHOP ===========================================
+  let shopTab = 'coins';
   function buildShop() {
     const list = $('shop-list');
     list.innerHTML = '';
     const s = S();
+    if (typeof Style !== 'undefined' && Style.on()) {
+      const tabs = document.createElement('div'); tabs.className = 'rank-tabs st-tabs';
+      [['coins', '🪙 COINS'], ['style', '✨ STYLE']].forEach(function (t) {
+        const b = document.createElement('button'); b.textContent = t[1]; b.className = shopTab === t[0] ? 'on' : '';
+        b.onclick = function () { shopTab = t[0]; buildShop(); };
+        tabs.appendChild(b);
+      });
+      list.appendChild(tabs);
+      if (shopTab === 'style') { Style.fill(list); return; }
+    }
     const grid = document.createElement('div'); grid.className = 'shop-grid';
     PRODUCTS.forEach(function (p) {
       const box = document.createElement('div');
@@ -573,7 +591,7 @@ const App = (function () {
     const r = document.createElement('div');
     r.className = 'rank-row' + (p.id === s.pid ? ' me' : '') + (k < 3 ? ' top' + (k + 1) : '');
     const n = document.createElement('span'); n.className = 'rk'; n.textContent = k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1;
-    const pic = document.createElement('div'); pic.className = 'pfp'; avatarHTML(pic, p.avatar);
+    const pic = document.createElement('div'); pic.className = 'pfp'; avatarHTML(pic, p.avatar, p.id === s.pid ? myFrame() : p.frame);
     const nm = document.createElement('b'); nm.className = 'rn'; nm.textContent = p.name;
     if (p.bot) { const t = document.createElement('i'); t.className = 'bot-tag'; t.textContent = 'BOT'; t.title = 'Computer player'; pic.appendChild(t); }   // always labelled
     const lv = document.createElement('span'); lv.className = 'rl'; lv.textContent = a;
@@ -661,6 +679,7 @@ const App = (function () {
 
   return { home: home, show: show, livesModal: livesModal, livesChanged: livesChanged, buzz: buzz, update: update,
            playMode: playMode, avatar: avatarHTML, goShop: goShop,
+           refreshShop: function () { if (screen === 'shop') buildShop(); },
            longClock: longClock,
            // a level won: count it for this week's board too
            onWin: function () { const s = S(); Board.weekRoll(s); s.ww = (s.ww || 0) + 1; Game.persist(); Board.push(s); } };

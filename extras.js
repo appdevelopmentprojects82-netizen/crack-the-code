@@ -243,7 +243,10 @@ const Extras = (function () {
     const a = ACHIEVEMENTS.filter(function (x) { return x.skin === id; })[0];
     return !!(a && S().achv && S().achv[a.id]);
   }
-  function applySkin() { document.body.dataset.skin = skinOpen(S().skin) ? S().skin : 'classic'; }
+  function applySkin() {
+    document.body.dataset.skin = skinOpen(S().skin) ? S().skin : 'classic';
+    if (typeof Style !== 'undefined') Style.apply();                 // a Style Shop keypad wins over the free one
+  }
   function fillSkins(box) {
     box.innerHTML = '';
     SKINS.forEach(function (k) {
@@ -257,7 +260,24 @@ const Extras = (function () {
       b.appendChild(el('small', '', open ? k.name : '🔒 ' + (a ? a.title : '')));
       b.onclick = function () {
         if (!open) { Game.toast('🏅 Unlock with “' + a.title + '”: ' + a.text); return; }
-        S().skin = k.id; Game.persist(); applySkin(); fillSkins(box); App.buzz(15);
+        S().skin = k.id; Game.persist();
+        if (typeof Style !== 'undefined' && Style.equipped('pad')) {      // taking off the Style Shop keypad
+          Server.call('style-equip', { slot: 'pad', id: null }).then(function (r) { Game.applyView(r.view, true); applySkin(); fillSkins(box); }, function (e) { Game.failed(e); });
+          return;
+        }
+        applySkin(); fillSkins(box); App.buzz(15);
+      };
+      box.appendChild(b);
+    });
+    // Style Shop keypads you own
+    if (typeof Style !== 'undefined' && Style.on()) Object.keys(Style.items).filter(function (id) { return id.indexOf('pad_') === 0 && Style.owns(id); }).forEach(function (id) {
+      const b = el('button', 'skin-tile' + (Style.equipped('pad') === id ? ' chosen' : ''));
+      b.dataset.skin = id;
+      const pv = el('div', 'skin-prev');
+      ['1', '2', '?'].forEach(function (d, i) { pv.appendChild(el('i', i === 2 ? 'cb' : 'kb', d)); });
+      b.appendChild(pv); b.appendChild(el('small', '', Style.items[id].name));
+      b.onclick = function () {
+        Server.call('style-equip', { slot: 'pad', id: id }).then(function (r) { Game.applyView(r.view, true); applySkin(); fillSkins(box); App.buzz(15); }, function (e) { Game.failed(e); });
       };
       box.appendChild(b);
     });
@@ -299,7 +319,7 @@ const Extras = (function () {
   function rankRow(k, p, a, b) {
     const r = el('div', 'rank-row' + (p.id === S().pid ? ' me' : ''));
     r.appendChild(el('span', 'rk', k < 0 ? '' : k < 3 ? ['🥇', '🥈', '🥉'][k] : String(k + 1)));
-    const pic = el('div', 'pfp'); App.avatar(pic, p.avatar); r.appendChild(pic);
+    const pic = el('div', 'pfp'); App.avatar(pic, p.avatar, p.id === S().pid && typeof Style !== 'undefined' ? Style.equipped('frame') : p.frame); r.appendChild(pic);
     if (p.bot || Board.isBot(p.id)) { const t = el('i', 'bot-tag', 'BOT'); t.title = 'Computer player'; pic.appendChild(t); }   // computer players are always labelled
     r.appendChild(el('b', 'rn', p.name));
     r.appendChild(el('span', 'rl', a));
@@ -346,7 +366,10 @@ const Extras = (function () {
   function playerCard(p) {
     if (!p || p.id === S().pid) return;
     const body = el('div', 'pcard');
-    const pic = el('div', 'pfp huge'); App.avatar(pic, p.avatar); body.appendChild(pic);
+    const pic = el('div', 'pfp huge'); App.avatar(pic, p.avatar, p.frame); body.appendChild(pic);
+    if (p.bg && typeof Style !== 'undefined' && Style.items[p.bg]) {             // their Style Shop background
+      body.classList.add('st-card'); body.style.backgroundImage = 'linear-gradient(rgba(30,18,8,.55), rgba(30,18,8,.85)), url("' + Style.items[p.bg].img + '")';
+    }
     body.appendChild(el('div', 'race-vs', p.name));
     if (p.code) body.appendChild(el('div', 'pc-code', 'USER CODE · ' + p.code));
     if (p.level) body.appendChild(el('div', 'dp-chips', '🏆 LEVEL ' + p.level + '   ⭐ ' + (p.stars || 0)));
@@ -1014,7 +1037,7 @@ const Extras = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult,
+  return { sheet: sheet, onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult,
     settleRace: function (id) { Board.raceGet(id, function (race) { if (race) settleComputer(id, race, function () {}); }); },
            playerCard: playerCard, openFriends: openFriends, checkInbox: checkInbox,
            fillSkins: fillSkins, applySkin: applySkin, showStreak: showStreak, closeSheet: closeSheet };

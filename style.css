@@ -1075,3 +1075,106 @@ input, textarea, select { font-size: 16px !important; }
 .pfp .bot-tag { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 4px; border-radius: 5px;
   font-style: normal; font-size: 8px; font-weight: 900; line-height: 12px; letter-spacing: .5px;
   background: #34495e; color: #fff; border: 1px solid rgba(255,255,255,.6); z-index: 1; }
+
+/* ======================= STYLE SHOP (cosmetics, server mode) ======================= */
+/* keypad designs: the game keypad, the profile picker and the shop preview share one set of colours */
+body[data-skin="pad_sand"] #keypad button, .skin-tile[data-skin="pad_sand"] .kb, .st-pad[data-skin="pad_sand"] .kb { background: linear-gradient(#f0cf8a, #b98a3c); color: #4a2f0c; border-color: #ffe9b8; }
+body[data-skin="pad_sand"] .code-box, .skin-tile[data-skin="pad_sand"] .cb, .st-pad[data-skin="pad_sand"] .cb { border-color: #f0cf8a; background: rgba(240, 207, 138, .15); }
+body[data-skin="pad_jade"] #keypad button, .skin-tile[data-skin="pad_jade"] .kb, .st-pad[data-skin="pad_jade"] .kb { background: linear-gradient(#5fae8f, #2d6a55); color: #eafff4; border-color: #a7e3c8; }
+body[data-skin="pad_jade"] .code-box, .skin-tile[data-skin="pad_jade"] .cb, .st-pad[data-skin="pad_jade"] .cb { border-color: #86a99b; background: rgba(95, 174, 143, .18); }
+body[data-skin="pad_ocean"] #keypad button, .skin-tile[data-skin="pad_ocean"] .kb, .st-pad[data-skin="pad_ocean"] .kb { background: linear-gradient(#3fb6d8, #145f8a); color: #fff; border-color: #a8ecff; }
+body[data-skin="pad_ocean"] .code-box, .skin-tile[data-skin="pad_ocean"] .cb, .st-pad[data-skin="pad_ocean"] .cb { border-color: #6cc3f0; background: rgba(63, 182, 216, .18); }
+body[data-skin="pad_candy"] #keypad button, .skin-tile[data-skin="pad_candy"] .kb, .st-pad[data-skin="pad_candy"] .kb { background: linear-gradient(#ffb3d9, #e0559c); color: #fff; border-color: #fff0f8; }
+body[data-skin="pad_candy"] .code-box, .skin-tile[data-skin="pad_candy"] .cb, .st-pad[data-skin="pad_candy"] .cb { border-color: #ffb3d9; background: rgba(255, 179, 217, .16); }
+body[data-skin="pad_obsidian"] #keypad button, .skin-tile[data-skin="pad_obsidian"] .kb, .st-pad[data-skin="pad_obsidian"] .kb { background: linear-gradient(#3a2a2a, #120a0a); color: #ff8a3d; border-color: #ef6a3a; box-shadow: inset 0 -3px 0 rgba(239,106,58,.35), 0 3px 0 rgba(0,0,0,.5); }
+body[data-skin="pad_obsidian"] .code-box, .skin-tile[data-skin="pad_obsidian"] .cb, .st-pad[data-skin="pad_obsidian"] .cb { border-color: #ef6a3a; background: rgba(18, 10, 10, .6); }
+body[data-skin="pad_marble"] #keypad button, .skin-tile[data-skin="pad_marble"] .kb, .st-pad[data-skin="pad_marble"] .kb { background: linear-gradient(135deg, #fff, #dfe7f5 40%, #fff 60%, #c8d6ee); color: #3d63a8; border-color: #9cc2ff; }
+body[data-skin="pad_marble"] .code-box, .skin-tile[data-skin="pad_marble"] .cb, .st-pad[data-skin="pad_marble"] .cb { border-color: #9cc2ff; background: rgba(255, 255, 255, .14); }
+body[data-skin="pad_night"] #keypad button, .skin-tile[data-skin="pad_night"] .kb, .st-pad[data-skin="pad_night"] .kb { background: radial-gradient(circle at 25% 25%, rgba(255,255,255,.7) 0 1px, transparent 2px), radial-gradient(circle at 75% 65%, rgba(255,255,255,.6) 0 1px, transparent 2px), linear-gradient(#24357d, #0c1238); color: #ffe27a; border-color: #5b74d6; }
+body[data-skin="pad_night"] .code-box, .skin-tile[data-skin="pad_night"] .cb, .st-pad[data-skin="pad_night"] .cb { border-color: #5b74d6; background: rgba(12, 18, 56, .6); }
+body[data-skin="pad_dragon"] #keypad button, .skin-tile[data-skin="pad_dragon"] .kb, .st-pad[data-skin="pad_dragon"] .kb { background: repeating-radial-gradient(circle at 50% 120%, #a35be0 0 4px, #6a2aa8 4px 8px); color: #ffd84a; border-color: #ffd84a; }
+body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, .st-pad[data-skin="pad_dragon"] .cb { border-color: #a35be0; background: rgba(106, 42, 168, .3); }
+
+/* premium characters */
+.pfp.st-glow { animation: st-glow 2s ease-in-out infinite; }
+@keyframes st-glow { 50% { box-shadow: 0 0 18px 5px #ffd84a, 0 3px 0 #8c5e08; } }
+.pfp.st-shimmer::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.6) 50%, transparent 70%); background-size: 250% 100%; animation: st-sh 2.2s linear infinite; }
+@keyframes st-sh { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+.fig.st-float { animation: st-float 2.4s ease-in-out infinite; }
+@keyframes st-float { 50% { transform: translateY(-5px); } }
+
+/* profile frames: a coloured border painted behind the character */
+@property --st-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.pfp[data-frame] { border: 4px solid transparent; }
+.pfp[data-frame="fr_wood"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, repeating-linear-gradient(45deg, #8a5a1c 0 4px, #5e3a10 4px 8px) border-box; }
+.pfp[data-frame="fr_silver"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(#eee, #9aa, #fff, #889, #eee) border-box; }
+.pfp[data-frame="fr_gold"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(#ffe27a, #c88a12, #fff3b0, #b07a10, #ffe27a) border-box; }
+.pfp[data-frame="fr_vine"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, repeating-conic-gradient(#4f8a3a 0 12deg, #8fd36b 12deg 24deg) border-box; }
+.pfp[data-frame="fr_ice"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(#dff4ff, #6cc3f0, #fff, #2d7fb8, #dff4ff) border-box; box-shadow: 0 0 10px #bfe8ff, 0 3px 0 #2d7fb8; }
+.pfp[data-frame="fr_flame"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(from var(--st-a), #ff5a1a, #ffd84a, #ff8a3d, #ef3a1a, #ff5a1a) border-box; animation: st-spin 3s linear infinite; }
+.pfp[data-frame="fr_amethyst"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(#e2b0ff, #6a2aa8, #c77dff, #4d1d7a, #e2b0ff) border-box; }
+.pfp[data-frame="fr_star"] { background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%) padding-box, var(--av) padding-box, conic-gradient(from var(--st-a), #5b74d6, #fff3a0, #1b2a6b, #ffd84a, #5b74d6) border-box; box-shadow: 0 0 12px rgba(255,216,74,.55), 0 3px 0 #1b2a6b; animation: st-spin 6s linear infinite; }
+@keyframes st-spin { to { --st-a: 360deg; } }
+
+/* keypad effects: particles fly out from the key that was tapped */
+#st-fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+.st-p { position: fixed; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; animation: st-burst .6s ease-out forwards; }
+@keyframes st-burst { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), var(--y)); opacity: 0; } }
+.st-p.fx-leaf { width: 9px; height: 5px; border-radius: 0 80% 0 80%; background: #7fd36b; }
+.st-p.fx-snow { background: #fff; box-shadow: 0 0 6px #bfe8ff; }
+.st-p.fx-sand { width: 4px; height: 4px; background: #f3cf8a; }
+.st-p.fx-ember { background: #ff8a3d; box-shadow: 0 0 8px #ff5a1a; }
+.st-p.fx-star { width: 10px; height: 10px; border-radius: 0; background: #fff3a0; box-shadow: 0 0 8px #ffd84a;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.st-neon { animation: st-neon .45s ease-out; }
+@keyframes st-neon { 0% { box-shadow: 0 0 26px 6px rgba(40,255,255,.85); } 100% { box-shadow: 0 0 0 0 rgba(40,255,255,0); } }
+
+/* victory animations (in #confetti, or a shop preview) */
+.st-win { position: absolute; top: -20px; width: 8px; height: 8px; border-radius: 50%; animation: fall linear forwards; }
+.st-win.w-snow { background: #fff; box-shadow: 0 0 6px #bfe8ff; }
+.st-win.w-leaf { width: 12px; height: 7px; border-radius: 0 80% 0 80%; background: #7fd36b; }
+.st-win.w-star { background: #fff3a0; box-shadow: 0 0 8px #ffd84a; }
+.st-win.w-coin { width: 14px; height: 14px; background: radial-gradient(circle at 35% 35%, #fff3a0, #e3a316 60%, #8c5e08); }
+.st-win.w-ember { top: auto; bottom: -20px; background: #ff8a3d; box-shadow: 0 0 8px #ff5a1a; animation-name: st-rise; }
+@keyframes st-rise { to { transform: translateY(-110vh); opacity: .2; } }
+.st-win.w-fireworks { width: 6px; height: 6px; animation: st-fw 1.4s ease-out forwards; opacity: 0; }
+@keyframes st-fw { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(var(--x), var(--y)); opacity: 0; } }
+
+/* the STYLE tab */
+.st-tabs { margin-bottom: 12px; }
+.st-head { margin-top: 10px; }
+.st-note { font-size: 11px; opacity: .75; margin: -2px 0 8px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 10px; }
+.st-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px 8px; border-radius: 14px;
+  background: linear-gradient(#fff6e2, #f2d6a2); color: #3b2304; border: 3px solid #b07a2a; box-shadow: 0 4px 0 #6e4805; font-size: 11px; }
+.st-tile b { font-size: 11px; line-height: 1.15; min-height: 2.3em; display: flex; align-items: center; text-align: center; }
+.st-tile .tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 8px; }
+.st-price { margin-top: auto; padding: 4px 8px; border-radius: 9px; font-weight: 900; font-size: 11px; background: linear-gradient(#ffe27a, #e3a316); box-shadow: 0 2px 0 #8c5e08; white-space: nowrap; }
+.st-price.owned { background: linear-gradient(#5ee08f, #25a84f); color: #fff; box-shadow: 0 2px 0 #13652d; }
+.st-price.on { background: #3b2304; color: #ffd84a; box-shadow: none; }
+.st-price.locked { background: rgba(0,0,0,.15); box-shadow: none; }
+.st-prev { height: 64px; display: flex; align-items: center; justify-content: center; }
+.st-prev .pfp { width: 54px; height: 54px; } .st-prev .pfp .fig { font-size: 30px; }
+.st-pad { display: grid; grid-template-columns: repeat(3, 22px); gap: 3px; padding: 5px; border-radius: 8px; background: #1b1208; }
+.st-pad i { font-style: normal; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11px;
+  background: rgba(40, 44, 56, .92); border: 1px solid #fff4; color: #fff; }
+.st-pad .cb { grid-column: 1 / 4; letter-spacing: 4px; color: #fff9; }
+.st-key { width: 50px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; color: #fff;
+  background: linear-gradient(#5a4632, #2d1f12); border: 2px solid #b07a2a; }
+.st-key.fx-neon { background: #0c0f1a; color: #5ff; border-color: #2ff; }
+.st-stage { position: relative; width: 92px; height: 60px; border-radius: 10px; overflow: hidden; background: linear-gradient(#1b2a6b, #0c1238); }
+.st-stage .lbl { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 9px; font-weight: 900; color: #ffd84a; text-align: center; }
+.st-stage .st-win { animation-iteration-count: infinite; }
+.st-stage .st-win:not(.w-fireworks):not(.w-ember) { animation-name: st-fall-small; }
+.st-stage .st-win.w-ember { animation-name: st-rise-small; }
+@keyframes st-fall-small { to { transform: translateY(90px) rotate(360deg); } }
+@keyframes st-rise-small { to { transform: translateY(-90px); opacity: .2; } }
+.st-bg { width: 92px; height: 60px; border-radius: 10px; background-size: cover; background-position: center; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; border: 2px solid rgba(255,255,255,.5); }
+.st-bg .pfp { width: 32px; height: 32px; } .st-bg .pfp .fig { font-size: 18px; }
+.st-sheet { text-align: center; }
+.st-prev.big { height: 150px; transform: scale(1.7); margin: 20px 0; }
+.st-sub { font-size: 12px; opacity: .85; margin-top: 6px; }
+.st-card { background-size: cover; background-position: center; border-radius: 14px; padding: 12px 8px; }
+#profile .card { background-size: cover; background-position: center; }
+@media (prefers-reduced-motion: reduce) { .st-win, .st-p, .pfp[data-frame], .pfp.st-glow, .pfp.st-shimmer::after, .fig.st-float { animation: none !important; } }
