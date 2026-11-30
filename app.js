@@ -254,6 +254,12 @@ const App = (function () {
       go.onclick = function () { $('lives-modal').classList.add('hidden'); Game.close(); show('shop'); };
       short.appendChild(go);
     }
+    if (Game.srv && !full && !inf) {                    // friend life gifts: ask your friends (once a day)
+      const ask = document.createElement('button');
+      ask.className = 'inline-link lm-ask'; ask.textContent = '❤️ Ask friends for lives →';
+      ask.onclick = function () { ask.disabled = true; Extras.askLives(function (ok) { ask.disabled = !!ok; if (ok) ask.textContent = '📨 Friends asked'; }); };
+      short.appendChild(ask);
+    }
   }
   // unlimited-lives passes (won in daily rewards): switch one on
   function fillInfPasses() {

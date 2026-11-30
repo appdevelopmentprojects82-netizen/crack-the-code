@@ -212,7 +212,12 @@ const Game = (function () {
     'one-digit-left': 'Only one digit left — you can do it!', 'lives-full': 'Your lives are already full',
     'already-claimed': 'Already claimed', 'not-reached': 'Not reached yet', 'slow-down': 'Slow down a little!',
     'bad-name': 'Names can use letters A–Z, numbers, spaces and _ . -', 'name-not-allowed': 'Please choose another name',
-    'avatar-locked': 'That character is still locked', 'restricted': 'This account is under review — contact support'
+    'avatar-locked': 'That character is still locked',
+    'not-a-friend': 'Add them as a friend first', 'no-player': 'That player can’t be found',
+    'gift-level': 'Reach level 5 to send lives to friends', 'gift-sent-today': 'You already sent them a life today',
+    'gift-limit': 'You’ve sent all your lives for today', 'gift-limit-received': 'You’ve collected today’s gifted lives — the rest wait for tomorrow',
+    'gift-expired': 'That gift has expired', 'no-gift': 'That gift was already collected',
+    'asked-today': 'You already asked your friends today', 'no-friends': 'Add friends first, then ask them for lives', 'restricted': 'This account is under review — contact support'
   };
   function failed(e, after) {
     if (e && e.offline) { Server.offline(function () { return Server.call('game-sync').then(function (r) { applyView(r.view); if (playing) render(); if (typeof App !== 'undefined') App.update(); }); }); }

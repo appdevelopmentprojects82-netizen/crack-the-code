@@ -1178,3 +1178,14 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 .st-card { background-size: cover; background-position: center; border-radius: 14px; padding: 12px 8px; }
 #profile .card { background-size: cover; background-position: center; }
 @media (prefers-reduced-motion: reduce) { .st-win, .st-p, .pfp[data-frame], .pfp.st-glow, .pfp.st-shimmer::after, .fig.st-float { animation: none !important; } }
+
+/* ---- friend life gifts ---- */
+.gift-box { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px; }
+.gift-ask { background: linear-gradient(#ff7a8a, #d93a55); color: #fff; }
+.gift-ask:disabled { opacity: .6; }
+.gift-note { font-size: 12px; font-weight: 700; color: #ffd9de; text-align: center; }
+.fr-gift { background: linear-gradient(#ff7a8a, #d93a55); color: #fff; font-weight: 900; font-size: 14px; border-radius: 10px; width: 32px; height: 28px; margin-left: 6px; flex: 0 0 auto; }
+.fr-gift.sent { background: rgba(255,255,255,.18); color: #bfffd2; }
+.fr-gift:disabled:not(.sent) { opacity: .45; }
+.lm-ask { display: block; margin: 8px auto 0; }
+.rank-list.small .rs:empty { display: none; }   /* friends list: no empty score column, so names have room next to the heart */

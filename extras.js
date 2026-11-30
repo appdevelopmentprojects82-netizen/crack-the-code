@@ -357,6 +357,7 @@ const Extras = (function () {
       const s = S(); s.friends = {};
       r.friends.forEach(function (f) { s.friends[f.id] = { name: f.name, avatar: f.avatar || 0, level: f.level || 1 }; });
       inboxCache = r.inbox || {};
+      giftInfo = r.gifts || null;
       Game.persist(); done(true);
     }, function () { done(false); });
   }
@@ -381,6 +382,41 @@ const Extras = (function () {
 
   // the friends window: add by username, messages, your friends
   let inboxCache = {};
+  let giftInfo = null;            // server mode: today's gift counters and limits
+
+  // ---------------- friend life gifts (server mode only) ----------------
+  function msgText(x) {
+    const n = (x.from || {}).name || 'A friend';
+    return x.type === 'race' ? '⚔️ ' + n + ' invited you to a match'
+         : x.type === 'life' ? '❤️ ' + n + ' sent you a life'
+         : x.type === 'ask' ? '❤️ ' + n + ' would like a life'
+         : '👥 ' + n + ' added you as a friend';
+  }
+  function sendLife(id, name, done) {
+    Server.call('gifts-send', { id: id }).then(function () {
+      if (giftInfo) { giftInfo.sentTo.push(id); giftInfo.sent++; }
+      Sounds.play('correct'); App.buzz([30, 40, 30]);
+      Game.toast('❤️ Life sent to ' + name + '!');
+      if (done) done(true);
+    }, function (e) { Game.failed(e); if (done) done(false); });
+  }
+  function collectLife(x, done) {
+    Server.call('gifts-claim', { key: x.key }).then(function (r) {
+      Game.applyView(r.view, true); App.update();
+      if (giftInfo) giftInfo.got++;
+      Sounds.play('hint'); App.buzz([30, 50, 30]);
+      Game.toast(r.result.already ? 'Already collected' : '❤️ +1 life from ' + ((x.from || {}).name || 'a friend') + '!');
+      if (done) done(true);
+    }, function (e) { Game.failed(e); if (done) done(false); });
+  }
+  function askLives(done) {
+    Server.call('gifts-ask').then(function (r) {
+      if (giftInfo) giftInfo.asked++;
+      Sounds.play('correct');
+      Game.toast('📨 Asked ' + r.result.asked + ' friend' + (r.result.asked > 1 ? 's' : '') + ' for a life');
+      if (done) done(true);
+    }, function (e) { Game.failed(e); if (done) done(false); });
+  }
   function openFriends(synced) {
     if (Game.srv && !synced) {
       sheet({ icon: '👥', title: 'FRIENDS', body: el('div', 'rank-wait', 'LOADING…') });
@@ -418,12 +454,39 @@ const Extras = (function () {
     fillInbox(inbox);
     // your friends
     const ids = Object.keys(friends());
+    const gi = Game.srv ? giftInfo : null;
+    let note = null;
+    const giftNote = function () {
+      if (note) note.textContent = S().level < gi.minLevel ? '❤️ Reach level ' + gi.minLevel + ' to send lives to friends'
+        : '❤️ Send a free life to each friend once a day · ' + Math.max(0, gi.givePerDay - gi.sent) + ' left today';
+    };
+    if (gi && ids.length) {
+      const box = el('div', 'gift-box');
+      const asked = gi.asked >= gi.askPerDay;
+      if (S().lives < Game.LIVES_MAX && !Game.unlimited()) {
+        const a = el('button', 'wide-btn gift-ask', asked ? '📨 FRIENDS ASKED TODAY' : '❤️ ASK FRIENDS FOR LIVES');
+        a.disabled = asked;
+        a.onclick = function () { a.disabled = true; askLives(function (ok) { if (ok) a.textContent = '📨 FRIENDS ASKED TODAY'; else a.disabled = false; }); };
+        box.appendChild(a);
+      }
+      note = el('div', 'gift-note');
+      box.appendChild(note); giftNote();
+      body.appendChild(box);
+    }
     body.appendChild(el('div', 'field-label', 'YOUR FRIENDS (' + ids.length + ')'));
     const list = el('div', 'rank-list small');
     if (!ids.length) list.appendChild(el('div', 'rank-wait', 'NO FRIENDS YET — ADD THEM HERE OR FROM THE LEADERBOARD'));
     ids.forEach(function (id) {
       const f = friends()[id];
       const r = rankRow(-1, { id: id, name: f.name, avatar: f.avatar }, '', '');
+      if (gi && S().level >= gi.minLevel) {
+        const sent = gi.sentTo.indexOf(id) >= 0;
+        const h = el('button', 'fr-gift' + (sent ? ' sent' : ''), sent ? '✓' : '❤');
+        h.title = sent ? 'Life sent today' : 'Send a free life';
+        h.disabled = sent || gi.sent >= gi.givePerDay;
+        h.onclick = function (e) { e.stopPropagation(); h.disabled = true; sendLife(id, f.name, function (ok) { if (ok) { h.textContent = '✓'; h.classList.add('sent'); giftNote(); } else h.disabled = false; }); };
+        r.appendChild(h);
+      }
       const x = el('button', 'fr-x', '✕');
       x.onclick = function (e) { e.stopPropagation(); removeFriend(id); openFriends(Game.srv); };
       r.appendChild(x);
@@ -458,8 +521,20 @@ const Extras = (function () {
         const x = m[k], from = x.from || {};
         const r = el('div', 'fr-msgrow');
         const pic = el('div', 'pfp'); App.avatar(pic, from.avatar || 0); r.appendChild(pic);
-        const t = el('div', 'fr-text', x.type === 'race' ? '⚔️ ' + from.name + ' invited you to a match' : '👥 ' + from.name + ' added you as a friend');
+        const t = el('div', 'fr-text', msgText(x));
         r.appendChild(t);
+        if (x.type === 'life' || x.type === 'ask') {                 // friend life gifts (server mode)
+          const g = el('button', 'fr-act', x.type === 'life' ? 'COLLECT' : isFriend(from.pid) ? 'SEND ❤' : 'ADD & SEND');
+          g.onclick = function () {
+            g.disabled = true;
+            const fin = function (ok) { if (ok) r.remove(); else g.disabled = false; };
+            if (x.type === 'life') collectLife(x, fin);
+            else if (isFriend(from.pid)) sendLife(from.pid, from.name, fin);
+            else addFriend({ id: from.pid, name: from.name, avatar: from.avatar }, true, function () { sendLife(from.pid, from.name, fin); });
+          };
+          r.appendChild(g); box.appendChild(r);
+          return;
+        }
         const b = el('button', 'fr-act', x.type === 'race' ? 'JOIN' : isFriend(from.pid) ? 'OK' : 'ADD BACK');
         b.onclick = function () {
           Board.unsend(S().pid, k);
@@ -482,7 +557,7 @@ const Extras = (function () {
       $('race-btn').classList.toggle('ready', fresh.some(function (k) { return m[k].type === 'race'; }));
       if (announce && fresh.length) {
         const r = fresh.filter(function (k) { return m[k].type === 'race'; })[0];
-        Game.toast(r ? '⚔️ ' + m[r].from.name + ' invited you to a match!' : '👥 ' + m[fresh[0]].from.name + ' added you as a friend');
+        Game.toast(msgText(m[r || fresh[0]]) + (r ? '!' : ''));
       }
     });
   }
@@ -1039,6 +1114,6 @@ const Extras = (function () {
 
   return { sheet: sheet, onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult,
     settleRace: function (id) { Board.raceGet(id, function (race) { if (race) settleComputer(id, race, function () {}); }); },
-           playerCard: playerCard, openFriends: openFriends, checkInbox: checkInbox,
+           playerCard: playerCard, openFriends: openFriends, checkInbox: checkInbox, askLives: askLives,
            fillSkins: fillSkins, applySkin: applySkin, showStreak: showStreak, closeSheet: closeSheet };
 })();
