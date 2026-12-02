@@ -1070,11 +1070,7 @@ input, textarea, select { font-size: 16px !important; }
 /* no connection to the game server: sits above everything */
 #net-screen.modal { z-index: 200; }     /* above every pop-up and the loading screen */
 
-/* computer players are always labelled (leaderboards and matches): a badge on their picture */
 .rank-row .pfp { position: relative; }
-.pfp .bot-tag { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 4px; border-radius: 5px;
-  font-style: normal; font-size: 8px; font-weight: 900; line-height: 12px; letter-spacing: .5px;
-  background: #34495e; color: #fff; border: 1px solid rgba(255,255,255,.6); z-index: 1; }
 
 /* ======================= STYLE SHOP (cosmetics, server mode) ======================= */
 /* keypad designs: the game keypad, the profile picker and the shop preview share one set of colours */
@@ -1202,3 +1198,94 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 .sw-pop .shop-text { line-height: 1.45; }
 .lm-ad { margin-top: 8px; background: linear-gradient(#5ab0ff, #2a6fd6); color: #fff; }
 .lm-ad:disabled { opacity: .55; }
+
+/* ===== UPDATE 17: hard levels in dark colours with white text — HARD (dark blue), SUPER HARD (dark purple),
+   EXTREME (bright maroon red; also the chained-box levels) ===== */
+#map #play-btn.tier-hard    { background: radial-gradient(circle at 42% 28%, #4f7fc4 0%, #2a5596 30%, #173a70 70%, #0c2147 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.18), inset 0 -8px 12px rgba(0,0,0,.35), 0 0 0 4px rgba(42,85,150,.55), 0 0 26px rgba(60,110,190,.7), 0 6px 0 #081833, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-super   { background: radial-gradient(circle at 42% 28%, #8a4fc4 0%, #5e2a96 30%, #3f1570 70%, #240a45 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.18), inset 0 -8px 12px rgba(0,0,0,.35), 0 0 0 4px rgba(94,42,150,.55), 0 0 26px rgba(130,70,200,.7), 0 6px 0 #1a0733, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-extreme { background: radial-gradient(circle at 42% 28%, #ff5a6e 0%, #d4193a 30%, #a30f2c 70%, #6b071c 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.18), inset 0 -8px 12px rgba(0,0,0,.35), 0 0 0 4px rgba(212,25,58,.55), 0 0 26px rgba(230,40,70,.7), 0 6px 0 #4a0413, 0 12px 20px rgba(0,0,0,.6); }
+#map #play-btn.tier-hard .plaque-play, #map #play-btn.tier-super .plaque-play, #map #play-btn.tier-extreme .plaque-play,
+#map #play-btn.tier-hard .plaque-small, #map #play-btn.tier-super .plaque-small, #map #play-btn.tier-extreme .plaque-small { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#map .map-node.locked.tier-hard    { background: radial-gradient(circle at 45% 30%, #4f7fc4 0%, #2a5596 35%, #173a70 75%, #0c2147 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.15), 0 3px 0 #081833, 0 0 12px rgba(60,110,190,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#map .map-node.locked.tier-super   { background: radial-gradient(circle at 45% 30%, #8a4fc4 0%, #5e2a96 35%, #3f1570 75%, #240a45 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.15), 0 3px 0 #1a0733, 0 0 12px rgba(130,70,200,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#map .map-node.locked.tier-extreme { background: radial-gradient(circle at 45% 30%, #ff5a6e 0%, #d4193a 35%, #a30f2c 75%, #6b071c 100%); color: #fff; border-color: #ffd84a;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.15), 0 3px 0 #4a0413, 0 0 12px rgba(230,40,70,.7), 0 6px 10px rgba(0,0,0,.6); text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#level.tier-hard    { background: linear-gradient(#2a5596, #0c2147); color: #fff; border-color: #ffd84a; }
+#level.tier-super   { background: linear-gradient(#5e2a96, #240a45); color: #fff; border-color: #ffd84a; }
+#level.tier-extreme { background: linear-gradient(#d4193a, #6b071c); color: #fff; border-color: #ffd84a; }
+
+/* ===== UPDATE 18: premium pop-ups — smooth open and close, a glowing gold-edged card, Cinzel titles in gold,
+   warm ivory text (Nunito), glossy buttons ===== */
+.modal { background: radial-gradient(ellipse at 50% 40%, rgba(28,22,52,.55), rgba(2,3,8,.86) 70%);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); animation: pm-fade .3s ease-out;
+  transition: opacity .22s ease, display .22s allow-discrete; }
+.modal.hidden { opacity: 0; pointer-events: none; }
+.modal.hidden .card { transform: translateY(10px) scale(.96); transition: transform .22s ease-in; }
+@keyframes pm-fade { from { opacity: 0; } }
+@keyframes pm-in { 0% { opacity: 0; transform: translateY(22px) scale(.9); } 60% { opacity: 1; transform: translateY(-3px) scale(1.015); } 100% { opacity: 1; transform: none; } }
+@keyframes pm-item { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pm-shine { 0%, 55% { background-position: -160% 0; } 100% { background-position: 260% 0; } }
+
+.card { font-family: "Nunito", var(--font); color: #f1e8d6;
+  background: radial-gradient(120% 55% at 50% 0%, rgba(255,198,84,.16), rgba(255,198,84,0) 62%),
+              linear-gradient(168deg, #232842 0%, #161a2b 48%, #0d0f19 100%);
+  border: 1px solid rgba(255,216,74,.5); border-radius: 22px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.09), inset 0 0 0 1px rgba(255,216,74,.08),
+              0 26px 60px rgba(0,0,0,.7), 0 0 46px rgba(255,190,70,.14);
+  animation: pm-in .46s cubic-bezier(.2,.85,.3,1.1) both; }
+/* the contents flow in one after another (zero specificity, so any element's own animation still wins) */
+:where(.card) > :where(*) { animation: pm-item .4s ease-out both; }
+:where(.card) > :where(:nth-child(2)) { animation-delay: .05s; } :where(.card) > :where(:nth-child(3)) { animation-delay: .09s; }
+:where(.card) > :where(:nth-child(4)) { animation-delay: .13s; } :where(.card) > :where(:nth-child(5)) { animation-delay: .17s; }
+:where(.card) > :where(:nth-child(n+6)) { animation-delay: .21s; }
+
+/* titles: Cinzel in warm gold with a soft glow and a thin gold rule under them */
+.card .sheet-title, #shop-title, #el-title, #help-title, #m-title, #nt-title {
+  font-family: "Cinzel", Georgia, "Times New Roman", serif; font-weight: 900; letter-spacing: 1.6px; color: #ffd96a;
+  text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 18px rgba(255,190,60,.35); }
+.card .sheet-title::after, #shop-title::after, #el-title::after, #help-title::after, #nt-title::after {
+  content: ""; display: block; width: 64px; height: 2px; margin: 8px auto 2px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255,216,74,0), #ffd84a, rgba(255,216,74,0)); }
+.won #m-title { color: #8ff5b4; text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 20px rgba(63,210,122,.5); }
+.lost #m-title { color: #ff8a7a; text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 20px rgba(255,90,90,.45); }
+#m-stars { color: #ffd84a; text-shadow: 0 0 14px rgba(255,200,60,.6), 0 2px 0 rgba(0,0,0,.5); }
+#m-coins { color: #ffd96a; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+
+/* body text: warm ivory, softer secondary lines, white for emphasis */
+.card .shop-text, #m-line, #lm-text, .race-vs, .race-step, .fr-text, .dp-result { color: #f1e8d6; font-weight: 700; }
+#shop-short, #lm-short, .lad-reset, #dl-reset, .card .field-label, .explain-label { color: #b8ae9b; }
+#m-extra, #set-note { color: #ffd96a; }
+#shop-have, #el-have, #lm-timer { color: #fff; }
+
+/* buttons: glossy gold (main), emerald (ads and go), glass (secondary) */
+.card .big-btn { position: relative; overflow: hidden; font-family: "Nunito", var(--font); font-weight: 900; letter-spacing: 1.2px; color: #3b2200;
+  background: linear-gradient(180deg, #fff0a8 0%, #ffd54a 42%, #f0ac16 100%); border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -2px 0 rgba(150,80,0,.35), 0 3px 0 #9a6406, 0 8px 16px rgba(0,0,0,.45);
+  text-shadow: 0 1px 0 rgba(255,255,255,.45); transition: transform .12s ease, box-shadow .12s ease, filter .12s; }
+.card .big-btn::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.45) 50%, transparent 65%) no-repeat; background-size: 60% 100%;
+  animation: pm-shine 3.6s ease-in-out 1s infinite; }
+.card .big-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 #9a6406, 0 4px 8px rgba(0,0,0,.4); }
+.card .big-btn:disabled { filter: grayscale(.6); opacity: .5; }
+.card .big-btn:disabled::after { animation: none; }
+.card .big-btn.green, .card #x-main.green { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4);
+  background: linear-gradient(180deg, #7ff0a8 0%, #2fc46a 45%, #158a45 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -2px 0 rgba(0,60,20,.35), 0 3px 0 #0c5a2b, 0 8px 16px rgba(0,0,0,.45); }
+.card .big-btn.green:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 0 #0c5a2b, 0 4px 8px rgba(0,0,0,.4); }
+.card .lm-ad { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); background: linear-gradient(180deg, #8cc8ff 0%, #3d8ef0 45%, #1f5cc0 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #163f86, 0 8px 16px rgba(0,0,0,.45); }
+.card .wide-btn { color: #f6ecd8; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03));
+  border: 1px solid rgba(255,216,74,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); transition: transform .12s ease; }
+.card .wide-btn:active { transform: translateY(1px); }
+.card .link-btn { color: #c9bfab; letter-spacing: 1px; }
+.x-btn { background: rgba(10,12,20,.6); border: 1px solid rgba(255,216,74,.45); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .12s ease; }
+.x-btn svg { stroke: #ffe9a8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal, .card, :where(.card) > :where(*), .card .big-btn::after { animation: none !important; transition: none !important; }
+}

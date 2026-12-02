@@ -488,9 +488,11 @@ const Game = (function () {
     const n = c.code.length;
     const v = view(c);
     theme();
-    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? hardName() + ' LEVEL ' : 'LEVEL ') + save.level;
-    $('level').classList.toggle('boss', !!c.boss && mode === 'level');
-    ['hard', 'super', 'extreme'].forEach(function (k) { $('level').classList.toggle('tier-' + k, !!c.boss && mode === 'level' && hardTier().key === k); });
+    // chained-box levels are labelled EXTREME (label and colour only: their tries and coins are normal)
+    const chained = mode === 'level' && !c.boss && Quest.plan(save.level).obstacle === 'chain';
+    $('level').textContent = mode === 'daily' ? '📅 DAILY' : mode === 'race' ? '⚔️ MATCH' : (c.boss ? hardName() + ' LEVEL ' : chained ? 'EXTREME LEVEL ' : 'LEVEL ') + save.level;
+    $('level').classList.toggle('boss', (!!c.boss || chained) && mode === 'level');
+    ['hard', 'super', 'extreme'].forEach(function (k) { $('level').classList.toggle('tier-' + k, mode === 'level' && ((!!c.boss && hardTier().key === k) || (chained && k === 'extreme'))); });
     coinText($('coins'), '🪙 ' + save.coins);
     Ads.banner($('ad-banner'));          // hides it once Remove Ads is bought
     $('lives').textContent = unlimited() ? '∞' : save.lives;

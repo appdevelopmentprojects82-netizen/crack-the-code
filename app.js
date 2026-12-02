@@ -669,7 +669,6 @@ const App = (function () {
     const n = document.createElement('span'); n.className = 'rk'; n.textContent = k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1;
     const pic = document.createElement('div'); pic.className = 'pfp'; avatarHTML(pic, p.avatar, p.id === s.pid ? myFrame() : p.frame);
     const nm = document.createElement('b'); nm.className = 'rn'; nm.textContent = p.name;
-    if (p.bot) { const t = document.createElement('i'); t.className = 'bot-tag'; t.textContent = 'BOT'; t.title = 'Computer player'; pic.appendChild(t); }   // always labelled
     const lv = document.createElement('span'); lv.className = 'rl'; lv.textContent = a;
     const st = document.createElement('span'); st.className = 'rs'; st.textContent = b;
     [n, pic, nm, lv, st].forEach(function (x) { r.appendChild(x); });

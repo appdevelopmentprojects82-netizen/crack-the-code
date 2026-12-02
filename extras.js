@@ -39,7 +39,8 @@ const ACHIEVEMENTS = [
 // RACE A RANDOM PLAYER: real players invited, and how long to wait before a computer player joins instead
 const RACE_RANDOM_INVITES = 5;
 const RACE_MATCH_SECONDS = 10;
-const BOT_WIN_CHANCE = 0.5;                 // a computer player beats you half the time
+const BOT_WIN_CHANCE = 0.5;                 // a computer player beats you half the time...
+const SURE_WIN_MS = 25000;                  // ...unless you crack the code within 25 seconds: then you always win
 const BOT_FINISH_MS = [3000, 7000];         // after you finish, the computer finishes this many ms later
 const SKINS = [
   { id: 'classic', name: 'Classic' }, { id: 'forest', name: 'Forest' }, { id: 'frost', name: 'Frost' },
@@ -320,7 +321,6 @@ const Extras = (function () {
     const r = el('div', 'rank-row' + (p.id === S().pid ? ' me' : ''));
     r.appendChild(el('span', 'rk', k < 0 ? '' : k < 3 ? ['🥇', '🥈', '🥉'][k] : String(k + 1)));
     const pic = el('div', 'pfp'); App.avatar(pic, p.avatar, p.id === S().pid && typeof Style !== 'undefined' ? Style.equipped('frame') : p.frame); r.appendChild(pic);
-    if (p.bot || Board.isBot(p.id)) { const t = el('i', 'bot-tag', 'BOT'); t.title = 'Computer player'; pic.appendChild(t); }   // computer players are always labelled
     r.appendChild(el('b', 'rn', p.name));
     r.appendChild(el('span', 'rl', a));
     r.appendChild(el('span', 'rs', b));
@@ -712,7 +712,7 @@ const Extras = (function () {
       invited.forEach(function (pid) { Board.unsend(pid, 'r_' + id); });
       App.avatar(them, other.avatar); them.classList.add('found');
       Sounds.play('hint'); App.buzz([30, 40, 30]);
-      msg.textContent = Board.isBot(other.id) || other.bot ? '🤖 ' + other.name + ' (computer player) joined!' : '⚔️ ' + other.name + ' accepted!';
+      msg.textContent = '⚔️ ' + other.name + ' accepted!';   // computer players are disclosed on the website, not in the app
       sheetOnClose = null;
       const m = $('x-main');
       m.classList.remove('hidden'); m.disabled = false; m.className = 'big-btn green';
@@ -768,7 +768,7 @@ const Extras = (function () {
           if (other) { matched(other); return; }
           if (g.match.waiting && !onlyReal) {                 // today's computer matches are used up: only real players now
             onlyReal = true;
-            msg.textContent = 'No computer players left today. Waiting for a real player… Close to get your ' + Game.RACE_FEE + ' 🪙 back.';
+            msg.textContent = 'Still looking for a player… Close to get your ' + Game.RACE_FEE + ' 🪙 back.';
           }
         }, function () { asking = false; });
       }, 1000);
@@ -778,7 +778,7 @@ const Extras = (function () {
       stop(); clearInterval(sheetTick);
       App.avatar(them, other.avatar); them.classList.add('found');
       Sounds.play('hint'); App.buzz([30, 40, 30]);
-      msg.textContent = other.bot ? '🤖 ' + other.name + ' (computer player) joined!' : '⚔️ ' + other.name + ' accepted!';
+      msg.textContent = '⚔️ ' + other.name + ' accepted!';   // computer players are disclosed on the website, not in the app
       sheetOnClose = null;
       const m = $('x-main');
       m.classList.remove('hidden'); m.disabled = false; m.className = 'big-btn green';
@@ -786,7 +786,7 @@ const Extras = (function () {
       m.onclick = function () { closeSheet(); App.playMode('race', id); };
     }
   }
-  // you finished a race against a computer player: decide its result now (50-50) and let it finish a few seconds later
+  // you finished a race against a computer player: decide its result now (50-50, or a sure win within 25 s) and let it finish a few seconds later
   const settledRaces = {};
   function settleComputer(id, race, done) {
     if (settledRaces[id]) { done(false); return; }
@@ -794,7 +794,7 @@ const Extras = (function () {
     const bots = race.players.filter(function (p) { return Board.isBot(p.id) && !p.set; });
     if (!race.random || !mine || !mine.done || !bots.length) { done(false); return; }
     const b = bots[0];
-    const iWin = mine.tries < 99 && Math.random() >= BOT_WIN_CHANCE;
+    const iWin = mine.tries < 99 && (mine.ms <= SURE_WIN_MS || Math.random() >= BOT_WIN_CHANCE);
     const r = Math.random();
     let tries, ms;
     if (mine.tries >= 99) {                                    // you did not crack it: the computer did
