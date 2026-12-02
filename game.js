@@ -16,7 +16,7 @@ const BOSS_COIN_TIMES  = 3;     // a boss pays this many times the normal coins
 const EXTRA_TRIES      = 2;     // locked extra rows, opened with an ad or coins
 const EXTRA_TRY_PRICE  = 100;   // coins for one extra try
 const PAR_SECONDS_PER_DIGIT = 25;   // normal time for a level: 25 s per digit (more time = one star less)
-const WIN_COINS        = 40;    // coins for winning a level (an ad doubles them)
+const WIN_COINS        = 25;    // coins for winning a level (an ad doubles them)
 const START_COINS      = 500;   // coins a new player starts with (once per player; with the server: a ledger entry)
 const HINT_PACK_PRICE  = 1500;  // coins for a pack of hints
 const HINT_PACK_SIZE   = 3;     // hints in one pack

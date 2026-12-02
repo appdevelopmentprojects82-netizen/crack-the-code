@@ -725,7 +725,7 @@ const Extras = (function () {
   function srvRandomMatch() {
     const s = S();
     if (s.coins < Game.RACE_FEE) { notEnough(); return; }
-    let over = false, id = null, poll = null, asking = false;
+    let over = false, id = null, poll = null, asking = false, onlyReal = false;
     const body = el('div', 'race-box');
     const spin = el('div', 'match-spin');
     const mePic = el('div', 'pfp'); App.avatar(mePic, s.avatar);
@@ -752,7 +752,7 @@ const Extras = (function () {
       });
     }
     sheet({ icon: '🎲', title: 'FIND A MATCH', body: body, onClose: cancel,
-      tick: function () { const left = Math.max(0, Math.ceil(RACE_MATCH_SECONDS - (Date.now() - started) / 1000)); if (!over) msg.textContent = 'Finding a player… ' + left; } });
+      tick: function () { const left = Math.max(0, Math.ceil(RACE_MATCH_SECONDS - (Date.now() - started) / 1000)); if (!over && !onlyReal) msg.textContent = 'Finding a player… ' + left; } });
     $('x-main').classList.add('hidden');
     Server.call('match-find').then(function (r) {
       id = r.result.id;
@@ -765,7 +765,11 @@ const Extras = (function () {
           asking = false;
           if (over || !g.match) return;
           const other = g.match.players.filter(function (p) { return p.id !== S().pid; })[0];
-          if (other) matched(other);
+          if (other) { matched(other); return; }
+          if (g.match.waiting && !onlyReal) {                 // today's computer matches are used up: only real players now
+            onlyReal = true;
+            msg.textContent = 'No computer players left today. Waiting for a real player… Close to get your ' + Game.RACE_FEE + ' 🪙 back.';
+          }
         }, function () { asking = false; });
       }, 1000);
     }, function (e) { stop(); closeSheet(); Game.failed(e); });
