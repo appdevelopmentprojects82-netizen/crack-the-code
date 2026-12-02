@@ -216,6 +216,7 @@ const Game = (function () {
     'already-claimed': 'Already claimed', 'not-reached': 'Not reached yet', 'slow-down': 'Slow down a little!',
     'bad-name': 'Names can use letters A–Z, numbers, spaces and _ . -', 'name-not-allowed': 'Please choose another name',
     'avatar-locked': 'That character is still locked',
+    'account-restricted': 'This isn’t available on your account right now. Contact support if you think this is a mistake.',
     'not-a-friend': 'Add them as a friend first', 'no-player': 'That player can’t be found',
     'gift-level': 'Reach level 5 to send lives to friends', 'gift-sent-today': 'You already sent them a life today',
     'gift-limit': 'You’ve sent all your lives for today', 'gift-limit-received': 'You’ve collected today’s gifted lives — the rest wait for tomorrow',
