@@ -1067,6 +1067,7 @@ const Game = (function () {
       action: function () { hideModal(); App.home(function () { if (isDaily) Extras.dailyBoard(); else Extras.raceResult(id); }); },
       button2: 'HOME', action2: function () { App.home(); }
     });
+    if (SRV && won && !isDaily) Extras.watchWin(id);     // the reward pop-up opens as soon as the match result is known
   }
   function clockText(ms) { const t = Math.round((ms || 0) / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
   function next() {

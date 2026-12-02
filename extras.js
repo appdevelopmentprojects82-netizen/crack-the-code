@@ -219,7 +219,7 @@ const Extras = (function () {
       r.appendChild(b);
       list.appendChild(r);
     });
-    sheet({ icon: '🏅', title: 'ACHIEVEMENTS', body: list });
+    sheet({ icon: '🏅', title: 'GOALS', body: list });
   }
   function claimAch(a) {
     const s = S();
@@ -950,7 +950,9 @@ const Extras = (function () {
     let short = !me1 ? 'JOIN' : !me1.done ? 'YOUR TURN' : final ? (won ? 'YOU WON 🏆' : 'FINISHED') : 'WAITING';
     return { short: short, mine: me1, final: final, winners: winners, won: won, share: winners.length ? Math.floor(pot(race) / winners.length) : 0 };
   }
+  let shownRace = null;                              // the match the result window is showing
   function raceResult(id) {
+    shownRace = id;
     sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'LOADING…') });
     Board.raceGet(id, function (race) {
       if (race === undefined) { sheet({ icon: '⚔️', title: 'MATCH', body: el('div', 'rank-wait', 'OFFLINE — TRY AGAIN LATER') }); return; }
@@ -985,11 +987,12 @@ const Extras = (function () {
         body.appendChild(el('div', 'race-win ' + (st.won ? 'won' : 'lost'),
           st.won ? (st.winners.length > 1 ? '🤝 TIE — YOU SHARE THE POT!' : '🏆 YOU WON THE POT!') : names ? '🏆 ' + names + ' won' : 'Nobody finished'));
         if (Game.srv && st.won && !race.claimed && st.share > 0) {
-          main = { text: 'CLAIM REWARD · ' + st.share + ' 🪙', action: function () {
+          main = { text: 'CLAIM REWARD · ' + st.share + ' 🪙', cls: 'green', action: function () {
             $('x-main').disabled = true;
             Server.call('match-claim', { id: id }).then(function (r) {
+              delete winsToShow[id];
               Game.applyView(r.view, true); closeSheet(); reward(r.result.coins);
-            }, function (e) { $('x-main').disabled = false; Game.failed(e); });
+            }, function (e) { $('x-main').disabled = false; if (e && e.code === 'already-claimed') delete winsToShow[id]; Game.failed(e); });
           } };
         } else if (!Game.srv && st.won && !s.raceWon[id] && st.share > 0) {
           main = { text: 'CLAIM REWARD · ' + st.share + ' 🪙', action: function () {
@@ -1009,7 +1012,8 @@ const Extras = (function () {
           body.appendChild(again);
         }
       }
-      sheet({ icon: '⚔️', title: st.final ? 'MATCH RESULT' : 'MATCH', body: body, main: main,
+      const toCollect = Game.srv && st.final && st.won && !race.claimed && st.share > 0;
+      sheet({ icon: toCollect ? '🏆' : '⚔️', title: toCollect ? 'YOU WON!' : st.final ? 'MATCH RESULT' : 'MATCH', body: body, main: main,
         tick: st.final ? null : function () { time.textContent = '⏳ ENDS IN ' + fmtClock(untilUtcEnd()); } });
       // someone is about to finish: show the result as soon as they do
       const soon = race.players.filter(function (p) { return !p.done && p.fin > Date.now(); }).map(function (p) { return p.fin; });
@@ -1019,6 +1023,50 @@ const Extras = (function () {
       }
     });
   }
+  // ---- a match you won: the CLAIM REWARD pop-up opens by itself as soon as the result is known ----
+  const winsToShow = {};                             // won, not collected yet: shown when the home page is free
+  let winId = null, winTimer = null, winTries = 0;
+  function wonUnclaimed(race) { const st = raceStatus(race); return st.final && st.won && !race.claimed && st.share > 0; }
+  function watchWin(id) {
+    if (!Game.srv) return;
+    clearTimeout(winTimer); winId = id; winTries = 0;
+    winTimer = setTimeout(checkWin, 1200);
+  }
+  function checkWin() {
+    const id = winId;
+    if (!id) return;
+    Board.raceGet(id, function (race) {
+      if (winId !== id) return;
+      if (race && wonUnclaimed(race)) { winId = null; popWin(id); return; }
+      if (race === null || (race && raceStatus(race).final)) { winId = null; return; }   // lost, or nothing to collect
+      // still waiting for the other players (a friend can take until the day ends: then it pops up at your next visit)
+      if (++winTries < 60) winTimer = setTimeout(checkWin, 3000); else winId = null;
+    });
+  }
+  function resultOpen(id) { return shownRace === id && !$('x-modal').classList.contains('hidden'); }
+  function popWin(id) {
+    if (resultOpen(id)) { raceResult(id); return; }                           // the result window is open: refresh it
+    const solved = document.body.classList.contains('in-game') && !$('modal').classList.contains('hidden');
+    if (solved) { App.home(function () { raceResult(id); }); return; }       // still on SOLVED!: go straight to the reward
+    winsToShow[id] = 1;                                                      // busy (playing, another window): when free
+    showWaitingWin();
+  }
+  function homeFree() {
+    return !document.body.classList.contains('in-game') && !$('home').classList.contains('hidden') &&
+      !document.querySelector('.modal:not(.hidden), .sheet-wrap:not(.hidden)');
+  }
+  function showWaitingWin() {
+    const id = Object.keys(winsToShow)[0];
+    if (id && homeFree()) { delete winsToShow[id]; raceResult(id); }
+  }
+  // wins collected nowhere yet (e.g. a friend finished after you left): shown once the home page is free
+  function checkUnclaimedWins() {
+    if (!Game.srv) return;
+    Server.call('match-list', {}, { quiet: true }).then(function (r) {
+      (r.list || []).forEach(function (race) { if (wonUnclaimed(race)) winsToShow[race.id] = 1; });
+    }, function () { /* offline: next time */ });
+  }
+
   // a friend opened a race link
   function joinFromLink() {
     let id = null;
@@ -1038,6 +1086,7 @@ const Extras = (function () {
     $('chest-fill').style.height = Math.min(100, s.chestStars / CHEST_STARS * 100) + '%';
     $('ach-btn').classList.toggle('ready', achReady());
     if (Game.srv && typeof App !== 'undefined' && App.welcomeOffer && !document.querySelector('.modal:not(.hidden), .sheet-wrap:not(.hidden)')) App.welcomeOffer();
+    if (Game.srv) showWaitingWin();
   }
   // ======================= WEEKLY PRIZES ==================================
   // first visit of a new week: if this player was in last week's top 3, they get a prize
@@ -1099,6 +1148,7 @@ const Extras = (function () {
     if (!joinFromLink()) setTimeout(function () { welcome(function () { weeklyCheck(function (shown) { if (!shown) showStreak(); }); }); }, 300);
     checkInbox(true);
     setInterval(function () { if (!document.hidden) checkInbox(false); }, 60000);
+    setTimeout(checkUnclaimedWins, 2500);
   }
 
   function init() {
@@ -1113,7 +1163,7 @@ const Extras = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { sheet: sheet, onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult,
+  return { sheet: sheet, onStart: onStart, refreshHome: refreshHome, dailyBoard: dailyBoard, dailyList: dailyList, raceResult: raceResult, watchWin: watchWin,
     settleRace: function (id) { Board.raceGet(id, function (race) { if (race) settleComputer(id, race, function () {}); }); },
            playerCard: playerCard, openFriends: openFriends, checkInbox: checkInbox, askLives: askLives,
            fillSkins: fillSkins, applySkin: applySkin, showStreak: showStreak, closeSheet: closeSheet };
