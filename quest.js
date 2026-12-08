@@ -224,7 +224,7 @@ const Quest = (function () {
         n.className = 'map-node now' + (pl.boss ? ' boss tier-' + pl.tier.key : pl.obstacle === 'chain' ? ' boss tier-extreme' : '');
         n.id = 'play-btn';
         n.setAttribute('aria-label', 'Play level ' + L);
-        n.innerHTML = '<span class="plaque-small"></span><span id="play-level"></span><span class="plaque-play">PLAY</span>';
+        n.innerHTML = '<span class="plaque-small"></span><span id="play-level"></span><span class="plaque-play">PLAY</span><u class="ring" aria-hidden="true"></u>';
         n.children[0].textContent = pl.boss ? pl.tier.name + ' LEVEL' : pl.obstacle === 'chain' ? 'EXTREME LEVEL' : 'LEVEL';
         n.children[1].textContent = L;
         n.children[1].className = String(L).length >= 5 ? 'xlong' : String(L).length >= 4 ? 'long' : '';
