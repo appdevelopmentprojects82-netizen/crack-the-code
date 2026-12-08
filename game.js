@@ -34,7 +34,7 @@ const AD_COINS         = 100;   // coins for watching an ad from the home page o
 const USER_CODE_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 function userCode(rand) { let c = ''; for (let i = 0; i < 8; i++) c += USER_CODE_CHARS[Math.floor(rand() * USER_CODE_CHARS.length)]; return c; }
 // DAILY PUZZLE and RACE A FRIEND: same code for everyone, no hints, no lives used
-const DAILY_DIGITS = 5, DAILY_TRIES = 6, DAILY_COINS = 150;
+const DAILY_DIGITS = 4, DAILY_TRIES = 6, DAILY_COINS = 150;
 const RACE_DIGITS  = 4, RACE_TRIES  = 6;
 const RACE_FEE = 100, RACE_MAX = 10;   // entry coins per player; the winner takes them all (ties share)
 // DAILY REWARDS: 50 coins just for logging in, then levels won today -> coins (375 more a day). Resets at midnight UTC.
@@ -57,8 +57,8 @@ const AD_LADDER = [
 ];
 // Levels never run out.
 
-// Code length: 4 digits up to level 100, 5 digits from 101, 6 digits from 201.
-function digitsForLevel(level) { return level > 200 ? 6 : level > 100 ? 5 : 4; }
+// Code length: always 4 digits (user decision, 7 Dec 2026: longer codes made levels easier).
+function digitsForLevel(level) { return 4; }
 
 // OBSTACLES (one at a time, see quest.js for when they come):
 //   🔒 padlock   : colours hidden until the digit in the box with the 🔑 is found
@@ -1382,7 +1382,7 @@ const Game = (function () {
     inProgress: function () { const c = save.cur; return !!c && !c.done && (c.guesses.length > 0 || (c.entry || []).length > 0); },
     toast: toast, musicHooks: musicHooks, LIVES_MAX: LIVES_MAX, LIFE_REFILL_PRICE: LIFE_REFILL_PRICE, AD_COINS: AD_COINS,
     HINT_PACK_PRICE: HINT_PACK_PRICE, HINT_PACK_SIZE: HINT_PACK_SIZE,
-    START_COINS: START_COINS, DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
+    START_COINS: START_COINS, DAILY_DIGITS: DAILY_DIGITS, DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
     // testing helpers
     noAds: function () { return !!save.noAds; }
   }, {                                 // test shortcuts: developer tools only (server.js)

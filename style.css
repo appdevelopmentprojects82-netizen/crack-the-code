@@ -795,7 +795,7 @@ body[data-skin] #keypad #enter:disabled { background: rgba(255, 216, 74, .3); co
 .card .chest { font-size: 64px; }
 .card .set-row { padding: 9px 2px; }
 /* the old close buttons are replaced by the x */
-#shop-close, #el-close, #x-close, #ex-close, #adr-close, #dl-close, #lm-close, #set-close, #nt-ok, #pf-done, #help-close { display: none !important; }
+#shop-close, #el-close, #x-close, #ex-close, #adr-close, #dl-close, #lm-close, #set-close, #nt-ok, #help-close { display: none !important; }
 .x-btn { position: absolute; top: 8px; left: 8px; z-index: 2; width: 32px; height: 32px; padding: 0; border-radius: 50%;
   background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; }
 .x-btn svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
@@ -1289,3 +1289,38 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 @media (prefers-reduced-motion: reduce) {
   .modal, .card, :where(.card) > :where(*), .card .big-btn::after { animation: none !important; transition: none !important; }
 }
+
+/* ===== UPDATE 19: the level you're on is a glossy 3D cube in vibrant colours (front face + lighter top face + depth);
+   yellow for normal levels, blue HARD, purple SUPER HARD, red EXTREME (and the chained-box levels) ===== */
+#map #play-btn { --c0: #fff7b0; --c1: #ffe94d; --c2: #ffc400; --c3: #ff9f00; --c4: #b86200; --ct: #5a2a00; --glow: rgba(255,200,0,.75); }
+#map #play-btn.tier-hard    { --c0: #bfe6ff; --c1: #5fb8ff; --c2: #2f86f5; --c3: #1a5fd6; --c4: #0c3488; --ct: #fff; --glow: rgba(60,150,255,.8); }
+#map #play-btn.tier-super   { --c0: #ecc9ff; --c1: #c27cff; --c2: #9b45f2; --c3: #7424d4; --c4: #3f0d85; --ct: #fff; --glow: rgba(170,90,255,.8); }
+#map #play-btn.tier-extreme { --c0: #ffc2c9; --c1: #ff5c70; --c2: #f0243f; --c3: #c8102e; --c4: #6e0517; --ct: #fff; --glow: rgba(255,50,80,.8); }
+#map #play-btn, #map #play-btn.boss, #map #play-btn.tier-hard, #map #play-btn.tier-super, #map #play-btn.tier-extreme {
+  width: 86px; height: 78px; border: none; border-radius: 18px; overflow: visible; gap: 0; color: var(--ct);
+  font-family: "Nunito", var(--font); font-weight: 900;
+  background: linear-gradient(180deg, var(--c1) 0%, var(--c2) 48%, var(--c3) 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.6), inset 5px 0 0 rgba(255,255,255,.16), inset -6px 0 0 rgba(0,0,0,.13),
+              inset 0 -5px 8px rgba(0,0,0,.16), 0 10px 0 var(--c4), 0 12px 0 rgba(0,0,0,.25), 0 20px 24px rgba(0,0,0,.55);
+  animation: cube-glow 2.4s ease-in-out infinite; }
+#map #play-btn::before { content: ""; position: absolute; left: 8px; right: 8px; top: -14px; height: 17px; z-index: -1;
+  border-radius: 12px 12px 3px 3px; background: linear-gradient(180deg, var(--c0), var(--c1));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.75); transform: perspective(60px) rotateX(36deg); transform-origin: 50% 100%; }
+#map #play-btn::after { content: ""; position: absolute; left: 8px; right: 8px; top: 5px; height: 10px; border-radius: 10px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); }
+#map #play-btn.map-node.now span { color: var(--ct); font-family: "Nunito", var(--font); font-weight: 900; position: relative; z-index: 1;
+  text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+#map #play-btn.tier-hard.map-node.now span, #map #play-btn.tier-super.map-node.now span, #map #play-btn.tier-extreme.map-node.now span {
+  text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+#map #play-btn .plaque-small { font-size: 9px; letter-spacing: 1px; margin-top: 2px; }
+#map #play-btn.boss .plaque-small { font-size: 7px; letter-spacing: .3px; max-width: 74px; }
+#map #play-btn #play-level { font-size: 30px; line-height: 1; }
+#map #play-btn #play-level.long { font-size: 24px; } #map #play-btn #play-level.xlong { font-size: 19px; }
+#map #play-btn .plaque-play { font-size: 12px; letter-spacing: 2px; }
+#map #play-btn:active { transform: translate(-50%, -46%); box-shadow: inset 0 2px 0 rgba(255,255,255,.6), inset 0 -5px 8px rgba(0,0,0,.16), 0 4px 0 var(--c4), 0 8px 14px rgba(0,0,0,.5); }
+@keyframes cube-glow { 50% { filter: drop-shadow(0 0 12px var(--glow)) brightness(1.06); } }
+
+/* profile: a BACK button at the bottom as well as the x at the top */
+#pf-done.pf-back { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { #map #play-btn { animation: none; } }
+#map #play-btn.map-node.arrive { animation: arrive 1.9s ease-out; }

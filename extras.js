@@ -295,7 +295,7 @@ const Extras = (function () {
         ? '✅ Solved in ' + n + ' ' + (n === 1 ? 'try' : 'tries') + ' · ' + fmtClock(dp.ms || 0)
         : '❌ Not cracked today — the code was ' + dp.code.join('')));
     } else {
-      body.appendChild(el('div', 'dp-chips', '🔢 5 DIGITS   🎯 ' + Game.DAILY_TRIES + ' TRIES   +' + Game.DAILY_COINS + ' 🪙'));
+      body.appendChild(el('div', 'dp-chips', '🔢 ' + Game.DAILY_DIGITS + ' DIGITS   🎯 ' + Game.DAILY_TRIES + ' TRIES   +' + Game.DAILY_COINS + ' 🪙'));
     }
     const next = el('div', 'lad-reset');
     body.appendChild(next);

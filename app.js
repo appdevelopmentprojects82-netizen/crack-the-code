@@ -146,7 +146,7 @@ const App = (function () {
     const wait = Game.nextLifeIn();
     const note = inf ? '❤️ ∞ Unlimited lives · ' + clock(Game.unlimitedLeft())
       : s.lives <= 0 ? (wait ? '❤️ Next life in ' + clock(wait) : 'Out of lives')
-      : s.level === 101 ? 'NEW: 5-DIGIT CODES!' : s.level === 201 ? 'NEW: 6-DIGIT CODES!' : '';
+      : '';
     $('play-note').textContent = note;
     $('play-note').classList.toggle('hidden', !note);
     Game.render();
@@ -519,11 +519,6 @@ const App = (function () {
       grid.appendChild(box);
     });
     list.appendChild(grid);
-    const free = document.createElement('button'); free.className = 'shop-free';
-    free.innerHTML = '<span class="fi">🎬</span><span class="ft"><b>FREE COINS</b><small></small></span><span class="fgo">▶</span>';
-    coinText(free.querySelector('small'), 'WATCH ADS · UP TO ' + Game.AD_LADDER.reduce(function (a, t) { return a + t.coins; }, 0) + ' 🪙 A DAY');
-    free.onclick = openAds;
-    list.appendChild(free);
     refreshShop();
   }
   function refreshShop() {
@@ -713,7 +708,7 @@ const App = (function () {
       };
     });
     $('home-lives').onclick = livesModal;
-    $('share-btn').onclick = shareGame;
+    $('set-share').onclick = shareGame;
     // tapping the coins opens the shop (same as the shop tile at the bottom)
     $('home-coins').onclick = function () { document.querySelector('#nav [data-go="shop"]').click(); };
     $('pfp-btn').onclick = openProfile;
