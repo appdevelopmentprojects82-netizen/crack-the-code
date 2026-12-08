@@ -394,7 +394,7 @@ const Game = (function () {
   }
   function dailyPuzzle() {
     const day = utcDay();
-    if (!save.dp || save.dp.day !== day) {
+    if (!save.dp || save.dp.day !== day || (!save.dp.srv && !save.dp.done && save.dp.code.length !== DAILY_DIGITS)) {
       save.dp = blank(shuffle(range(10), seeded('daily-' + day)).slice(0, DAILY_DIGITS), DAILY_TRIES, false);
       save.dp.day = day;
       store();
@@ -468,6 +468,53 @@ const Game = (function () {
   function rowsOf(c) { return c.base + (c.extras ? EXTRA_TRIES : 0); }
 
   // ======================= DRAWING ========================================
+  // ⛓️ a metal chain hanging between the two linked boxes: from the nearest bottom corner of one
+  // to the nearest bottom corner of the other, sagging below the row so it never crosses another box
+  function drawChain(box, a, b) {
+    const old = box.querySelector('.chain-svg'); if (old) old.remove();
+    const A = box.children[Math.min(a, b)], B = box.children[Math.max(a, b)];
+    if (!A || !B || !A.offsetWidth) return;
+    const x1 = A.offsetLeft + A.offsetWidth - 3, y1 = A.offsetTop + A.offsetHeight - 3;
+    const x2 = B.offsetLeft + 3, y2 = B.offsetTop + B.offsetHeight - 3;
+    const sag = Math.min(22, 13 + (x2 - x1) * 0.08);
+    const cx = (x1 + x2) / 2, cy = Math.max(y1, y2) + sag * 2;     // quadratic curve: its lowest point is `sag` below the boxes
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'chain-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    function at(t) { const u = 1 - t; return [u * u * x1 + 2 * u * t * cx + t * t * x2, u * u * y1 + 2 * u * t * cy + t * t * y2]; }
+    // walk the curve in equal steps, one link per step
+    const pts = []; let len = 0, prev = at(0);
+    for (let i = 0; i <= 200; i++) { const q = at(i / 200); len += Math.hypot(q[0] - prev[0], q[1] - prev[1]); pts.push([q[0], q[1], len]); prev = q; }
+    const step = 8, count = Math.max(2, Math.round(len / step)), each = len / count;
+    let j = 0;
+    for (let k = 0; k < count; k++) {
+      const want = (k + 0.5) * each;
+      while (j < pts.length - 1 && pts[j][2] < want) j++;
+      const p = pts[j], q = pts[Math.max(0, j - 1)];
+      const ang = Math.atan2(p[1] - q[1], p[0] - q[0]) * 180 / Math.PI;
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ') rotate(' + ang.toFixed(1) + ')');
+      if (k % 2 === 0) {   // a link seen face-on: an open oval ring
+        const e = document.createElementNS(NS, 'ellipse');
+        e.setAttribute('rx', 5.6); e.setAttribute('ry', 3.5); e.setAttribute('class', 'chain-ring');
+        g.appendChild(e);
+      } else {             // the next link seen edge-on: a short bar
+        const r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', -5.4); r.setAttribute('y', -1.6); r.setAttribute('width', 10.8); r.setAttribute('height', 3.2); r.setAttribute('rx', 1.6);
+        r.setAttribute('class', 'chain-bar');
+        g.appendChild(r);
+      }
+      svg.appendChild(g);
+    }
+    // a bolt on each box corner where the chain is fixed
+    [[x1, y1], [x2, y2]].forEach(function (p) {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', 3.2); c.setAttribute('class', 'chain-bolt');
+      svg.appendChild(c);
+    });
+    box.appendChild(svg);
+  }
   let entry = [];
   let busy = false;
   let flipRow = -1;           // only the row just entered gets the flip animation
@@ -546,6 +593,10 @@ const Game = (function () {
       t.insertBefore(sym, t.firstChild);
       if (L.key === i && !c.done && !v.known[i] && L.padlock !== undefined && !v.open[L.padlock]) badge(t, '🔑', 'key');
       box.appendChild(t);
+    }
+    if (!c.done && L.chain && !v.open[L.chain[0]] && !v.open[L.chain[1]]) {
+      drawChain(box, L.chain[0], L.chain[1]);
+      requestAnimationFrame(function () { drawChain(box, L.chain[0], L.chain[1]); });
     }
     const unlocked = wasOpen && nowOpen.some(function (o, i) { return o && wasOpen[i] === false; });
     wasOpen = nowOpen;
@@ -1221,7 +1272,8 @@ const Game = (function () {
   // ======================= START ==========================================
   function init() {
     // saves from the version with clue boxes: start that level again with a fresh code
-    if (!SRV && (!save.cur || save.cur.parts)) newPuzzle();
+    // and a level still holding an old 5- or 6-digit code (from before every code became 4 digits) gets a fresh 4-digit code
+    if (!SRV && (!save.cur || save.cur.parts || (!save.cur.done && save.cur.code.length !== digitsForLevel(save.level)))) newPuzzle();
     if (SRV && save.cur && !save.cur.srv) save.cur = null;
     const pad = $('keypad');
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'enter'].forEach(function (k) {
@@ -1359,6 +1411,10 @@ const Game = (function () {
     mode = 'level'; raceId = null;
   }
 
+  window.addEventListener('resize', function () {
+    const c = playing && C(); if (!c || c.done || !c.locks || !c.locks.chain || !$('code').querySelector('.chain-svg')) return;
+    drawChain($('code'), c.locks.chain[0], c.locks.chain[1]);
+  });
   document.addEventListener('visibilitychange', function () { if (!playing) return; if (document.hidden) pauseClock(); else if (mode === 'level') resumeClock(); });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

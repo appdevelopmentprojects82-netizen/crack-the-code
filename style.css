@@ -1324,3 +1324,32 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 #pf-done.pf-back { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { #map #play-btn { animation: none; } }
 #map #play-btn.map-node.arrive { animation: arrive 1.9s ease-out; }
+
+/* ===== UPDATE 20: every level on the map is a little 3D cube in vibrant colours, like the PLAY cube:
+   upcoming levels yellow (normal), blue HARD, purple SUPER HARD, red EXTREME and chained-box levels; finished levels green ===== */
+#map .map-node:not(#play-btn) { --c0: #fff7b0; --c1: #ffe94d; --c2: #ffc400; --c3: #ff9f00; --c4: #b86200; --ct: #5a2a00; --ts: 0 1px 0 rgba(255,255,255,.45);
+  width: 40px; height: 36px; border: none; border-radius: 9px; font-family: "Nunito", var(--font); font-weight: 900; font-size: 14px; color: var(--ct);
+  background: linear-gradient(180deg, var(--c1) 0%, var(--c2) 50%, var(--c3) 100%); text-shadow: var(--ts);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.6), inset 3px 0 0 rgba(255,255,255,.15), inset -3px 0 0 rgba(0,0,0,.13),
+              0 5px 0 var(--c4), 0 6px 0 rgba(0,0,0,.25), 0 9px 12px rgba(0,0,0,.5); }
+#map .map-node:not(#play-btn)::before { content: ""; position: absolute; left: 4px; right: 4px; top: -7px; height: 9px; z-index: -1;
+  border-radius: 7px 7px 2px 2px; background: linear-gradient(180deg, var(--c0), var(--c1)); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.75);
+  transform: perspective(40px) rotateX(36deg); transform-origin: 50% 100%; }
+#map .map-node:not(#play-btn)::after { content: ""; position: absolute; left: 4px; right: 4px; top: 3px; height: 6px; border-radius: 6px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0)); }
+#map .map-node:not(#play-btn) b { position: relative; z-index: 1; font-family: "Nunito", var(--font); font-weight: 900; }
+#map .map-node:not(#play-btn).boss { width: 48px; height: 42px; font-size: 15px; }
+#map .map-node:not(#play-btn).tier-hard    { --c0: #bfe6ff; --c1: #5fb8ff; --c2: #2f86f5; --c3: #1a5fd6; --c4: #0c3488; --ct: #fff; --ts: 0 1.5px 0 rgba(0,0,0,.35); }
+#map .map-node:not(#play-btn).tier-super   { --c0: #ecc9ff; --c1: #c27cff; --c2: #9b45f2; --c3: #7424d4; --c4: #3f0d85; --ct: #fff; --ts: 0 1.5px 0 rgba(0,0,0,.35); }
+#map .map-node:not(#play-btn).tier-extreme { --c0: #ffc2c9; --c1: #ff5c70; --c2: #f0243f; --c3: #c8102e; --c4: #6e0517; --ct: #fff; --ts: 0 1.5px 0 rgba(0,0,0,.35); }
+#map .map-node:not(#play-btn).done { --c0: #d4ffe0; --c1: #6df59a; --c2: #22d266; --c3: #12a64c; --c4: #0a5e2b; --ct: #fff; --ts: 0 1.5px 0 rgba(0,0,0,.35);
+  width: 36px; height: 32px; font-size: 13px; }
+#map .map-node:not(#play-btn).done.boss { width: 42px; height: 37px; }
+
+/* ⛓️ chained boxes: a metal chain hangs from one linked box's corner to the other's */
+#code { position: relative; }
+.chain-svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 2;
+  filter: drop-shadow(0 1.5px 1px rgba(0,0,0,.6)); }
+.chain-ring { fill: none; stroke: #e4e8f0; stroke-width: 2.4; }
+.chain-bar { fill: #a9afbd; stroke: #5d6372; stroke-width: .8; }
+.chain-bolt { fill: #ffd84a; stroke: #6e4805; stroke-width: 1.2; }
