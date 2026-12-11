@@ -85,6 +85,40 @@ function coinText(el, text) {
   });
 }
 
+// 🎁 the reward celebration: big painted icons pop up in the middle of the screen with "+200" under each,
+// a burst of light behind them and little coins flying out, then they float up towards your coins.
+// rewardFx({ coins: 200, wands: 1, hints: 3, lives: '+1', inf: '30 MIN', note: 'small line under them' })
+function rewardFx(o) {
+  const items = [];
+  if (o.coins) items.push(['coin', '+' + o.coins]);
+  if (o.wands) items.push(['wand', '+' + o.wands]);
+  if (o.hints) items.push(['hint', '+' + o.hints]);
+  if (o.lives) items.push(['heart', o.lives]);
+  if (o.inf) items.push(['heart', '∞ ' + o.inf]);
+  if (!items.length) return;
+  const old = document.getElementById('rfx'); if (old) old.remove();
+  const box = document.createElement('div'); box.id = 'rfx'; box.setAttribute('aria-live', 'polite');
+  box.innerHTML = '<div class="rfx-rays"></div><div class="rfx-row"></div>';
+  const row = box.lastChild; row.classList.add('n' + Math.min(items.length, 3));
+  items.forEach(function (it, i) {
+    const d = document.createElement('div'); d.className = 'rfx-item'; d.style.animationDelay = (i * 0.12) + 's';
+    const ic = document.createElement('i'); ic.className = 'rfx-ic rfx-' + it[0];
+    const t = document.createElement('b'); t.textContent = it[1];
+    d.appendChild(ic); d.appendChild(t); row.appendChild(d);
+  });
+  if (o.note) { const n = document.createElement('small'); n.className = 'rfx-note'; n.textContent = o.note; box.appendChild(n); }
+  if (o.coins) for (let k = 0; k < 10; k++) {               // little coins bursting out
+    const c = document.createElement('i'); c.className = 'rfx-spark';
+    const a = (k / 10) * Math.PI * 2 + Math.random() * .4, r = 90 + Math.random() * 60;
+    c.style.setProperty('--dx', Math.round(Math.cos(a) * r) + 'px'); c.style.setProperty('--dy', Math.round(Math.sin(a) * r) + 'px');
+    c.style.animationDelay = (0.15 + Math.random() * 0.15) + 's';
+    box.appendChild(c);
+  }
+  document.body.appendChild(box);
+  setTimeout(function () { box.classList.add('out'); }, o.note ? 2600 : 1900);
+  setTimeout(function () { box.remove(); }, o.note ? 3300 : 2600);
+}
+
 const Game = (function () {
   const $ = function (id) { return document.getElementById(id); };
   function pick(l) { return l[Math.floor(Math.random() * l.length)]; }
@@ -801,7 +835,7 @@ const Game = (function () {
       $('shop-buy').disabled = true;
       Server.call('shop-hints').then(function (r) {
         applyView(r.view, mode !== 'level');
-        $('shop').classList.add('hidden'); Sounds.play('hint'); toast('+' + HINT_PACK_SIZE + ' hints!'); render();
+        $('shop').classList.add('hidden'); Sounds.play('hint'); rewardFx({ hints: HINT_PACK_SIZE }); render();
       }, function (e) { $('shop-buy').disabled = false; failed(e); });
       return;
     }
@@ -810,7 +844,7 @@ const Game = (function () {
     store();
     $('shop').classList.add('hidden');
     Sounds.play('hint');
-    toast('+' + HINT_PACK_SIZE + ' hints!');
+    rewardFx({ hints: HINT_PACK_SIZE });
     render();
   }
   // watch an ad (1 minute) for one free hint or eliminate
@@ -851,7 +885,7 @@ const Game = (function () {
       $('el-use').disabled = true;
       Server.call('shop-elims').then(function (r) {
         applyView(r.view, mode !== 'level');
-        $('elim-modal').classList.add('hidden'); Sounds.play('hint'); toast('+' + ELIM_PACK_SIZE + ' eliminates!'); render();
+        $('elim-modal').classList.add('hidden'); Sounds.play('hint'); rewardFx({ wands: ELIM_PACK_SIZE }); render();
       }, function (e) { $('el-use').disabled = false; failed(e); });
       return;
     }
@@ -860,7 +894,7 @@ const Game = (function () {
     store();
     $('elim-modal').classList.add('hidden');
     Sounds.play('hint');
-    toast('+' + ELIM_PACK_SIZE + ' eliminates!');
+    rewardFx({ wands: ELIM_PACK_SIZE });
     render();
   }
   function useElim() {
@@ -1286,8 +1320,8 @@ const Game = (function () {
     $('hint-btn').onclick = hint;
     $('elim-btn').onclick = openElim;
     $('el-use').onclick = buyElims;
-    $('el-ad').onclick = function () { toolByAd('elim-modal', function () { save.elims++; toast('+1 eliminate!'); }); };
-    $('shop-ad').onclick = function () { toolByAd('shop', function () { save.hints++; toast('+1 hint!'); }); };
+    $('el-ad').onclick = function () { toolByAd('elim-modal', function () { save.elims++; rewardFx({ wands: 1 }); }); };
+    $('shop-ad').onclick = function () { toolByAd('shop', function () { save.hints++; rewardFx({ hints: 1 }); }); };
     $('el-close').onclick = function () { $('elim-modal').classList.add('hidden'); };
     $('shop-buy').onclick = buyHints;
     $('shop-close').onclick = function () { $('shop').classList.add('hidden'); };
@@ -1436,7 +1470,7 @@ const Game = (function () {
     dailyState: function () { return save.dp && save.dp.day === utcDay() ? save.dp : null; },
     raceState: function (id) { return save.races[id] || null; },
     inProgress: function () { const c = save.cur; return !!c && !c.done && (c.guesses.length > 0 || (c.entry || []).length > 0); },
-    toast: toast, musicHooks: musicHooks, LIVES_MAX: LIVES_MAX, LIFE_REFILL_PRICE: LIFE_REFILL_PRICE, AD_COINS: AD_COINS,
+    toast: toast, rewardFx: rewardFx, musicHooks: musicHooks, LIVES_MAX: LIVES_MAX, LIFE_REFILL_PRICE: LIFE_REFILL_PRICE, AD_COINS: AD_COINS,
     HINT_PACK_PRICE: HINT_PACK_PRICE, HINT_PACK_SIZE: HINT_PACK_SIZE,
     START_COINS: START_COINS, DAILY_DIGITS: DAILY_DIGITS, DAILY_TRIES: DAILY_TRIES, DAILY_COINS: DAILY_COINS, RACE_TRIES: RACE_TRIES, RACE_FEE: RACE_FEE, RACE_MAX: RACE_MAX,
     // testing helpers

@@ -164,16 +164,20 @@ const App = (function () {
   function ladder(el, max, value, marks) {
     const key = max + '|' + value + '|' + marks.map(function (m) { return m.state; }).join(',');
     if (el.dataset.key === key) return;
+    const before = (el.dataset.states || '').split(',');            // to see which chests were just opened
     el.dataset.key = key;
+    el.dataset.states = marks.map(function (m) { return m.state; }).join(',');
     el.innerHTML = '';
     const track = document.createElement('div'); track.className = 'lad-track';
     const fill = document.createElement('i'); fill.style.width = Math.min(100, value / max * 100) + '%';
     track.appendChild(fill); el.appendChild(track);
-    marks.forEach(function (m) {
+    marks.forEach(function (m, i) {
       const k = document.createElement('div');
-      k.className = 'lad-mark ' + (m.state || (value >= m.at ? 'done' : ''));
+      k.className = 'lad-mark ' + (m.state || (value >= m.at ? 'done' : '')) + (m.chest ? ' chest' : '') +
+        (m.chest && m.state === 'done' && before[i] === 'ready' ? ' opening' : '');
       k.style.left = (m.at / max * 100) + '%';
-      const r = document.createElement('b'); r.className = 'lad-prize'; coinText(r, m.label); k.appendChild(r);
+      const r = document.createElement('b'); r.className = 'lad-prize'; coinText(r, m.chest ? '' : m.label); k.appendChild(r);
+      if (m.chest) r.setAttribute('aria-label', m.label);
       const pin = document.createElement('i'); pin.className = 'lad-pin'; pin.textContent = m.state === 'done' ? '✓' : (m.pin || m.at); k.appendChild(pin);
       if (m.cap) { const cp = document.createElement('small'); cp.className = 'lad-cap'; cp.textContent = m.cap; k.appendChild(cp); }
       el.appendChild(k);
@@ -204,7 +208,7 @@ const App = (function () {
     if (Game.srv) {                                    // paid by the server after Google confirms the ad
       $('adr-watch').disabled = true;
       Ads.earn('watch', function (r) {
-        if (r && r.coins) { buzz(40); Sounds.play('correct'); Game.toast('+' + r.coins + ' 🪙'); popCoins(); }
+        if (r && r.coins) { buzz(40); Sounds.play('correct'); rewardFx({ coins: r.coins }); popCoins(); }
         fillAds(); update();
       }, Game.musicHooks);
       return;
@@ -213,7 +217,7 @@ const App = (function () {
       if (!watched) { Game.toast('No ad available right now — try again later'); return; }
       const got = Game.adWatched();
       buzz(40);
-      if (got) { Sounds.play('correct'); Game.toast('+' + got + ' 🪙'); popCoins(); }
+      if (got) { Sounds.play('correct'); rewardFx({ coins: got }); popCoins(); }
       else Sounds.play('hint');
       update();
     }, Game.musicHooks);
@@ -270,7 +274,7 @@ const App = (function () {
       ad.onclick = function () {
         ad.disabled = true;
         Ads.earn('life', function (r) {
-          if (r) { Sounds.play('hint'); buzz([30, 50, 30]); Game.toast('❤️ +1 life!'); Game.afterRefill(); }
+          if (r) { Sounds.play('hint'); buzz([30, 50, 30]); rewardFx({ lives: '+1' }); Game.afterRefill(); }
           update(); fillLives();
         }, Game.musicHooks);
       };
@@ -301,7 +305,7 @@ const App = (function () {
       b.onclick = function () {
         const done = function () {
           Sounds.play('hint'); buzz([30, 50, 30]);
-          Game.toast('❤️ ∞ Unlimited lives for ' + m + ' minutes!');
+          rewardFx({ inf: m + ' MIN', note: 'Unlimited lives are on!' });
           $('lives-modal').classList.add('hidden');
           update(); Game.afterRefill();
         };
@@ -321,7 +325,7 @@ const App = (function () {
     Sounds.play('hint');
     buzz([30, 50, 30]);
     $('lives-modal').classList.add('hidden');
-    Game.toast('❤️ Lives refilled!');
+    rewardFx({ lives: 'FULL', note: 'Lives refilled!' });
     update();
     Game.afterRefill();
   }
@@ -341,7 +345,7 @@ const App = (function () {
   function fillDaily() {
     const d = Game.daily(), T = Game.DAILY_TARGETS, max = T[T.length - 1].levels;
     ladder($('dl-line'), max, d.wins, T.map(function (t, i) {
-      return { at: t.levels, pin: t.login ? '👋' : '', cap: t.login ? 'LOGIN' : t.inf ? '❤️∞ ' + t.inf + ' MIN' : '', label: '+' + t.coins + ' 🪙', state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
+      return { at: t.levels, chest: true, pin: t.login ? '👋' : '', label: t.coins + ' coins' + (t.inf ? ' and unlimited lives' : ''), state: d.claimed[i] ? 'done' : d.wins >= t.levels ? 'ready' : '' };
     }));
     $('dl-count').textContent = '🔓 ' + Math.min(d.wins, max) + '/' + max;
     $('dl-reset').textContent = untilMidnight();
@@ -356,7 +360,7 @@ const App = (function () {
   function claimedDaily(got, inf) {
     if (!got) { update(); return; }
     Sounds.play('correct'); buzz([30, 40, 30]);
-    Game.toast('+' + got + ' 🪙' + (inf ? '  +❤️∞ ' + inf + ' min — tap the heart to use it' : ''));
+    rewardFx({ coins: got, inf: inf ? inf + ' MIN' : '', note: inf ? 'Tap the heart to use your unlimited lives' : '' });
     popCoins();
     update();
   }

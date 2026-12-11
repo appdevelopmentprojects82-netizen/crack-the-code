@@ -1339,3 +1339,50 @@ body[data-skin="pad_dragon"] .code-box, .skin-tile[data-skin="pad_dragon"] .cb, 
 #map #play-btn.map-node.arrive { animation: arrive 1.9s ease-out; }
 @media (prefers-reduced-motion: reduce) { #map #play-btn, #map #play-btn::before, #map #play-btn > .ring { animation: none; } }
 #map #play-btn > .ring { animation-delay: 1.2s; text-decoration: none; }
+
+/* ===== UPDATE 22: reward celebration — painted icons with "+200" underneath, a light burst and flying coins ===== */
+#rfx { position: fixed; inset: 0; z-index: 150; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 46%, rgba(0,0,0,.7), rgba(0,0,0,.25) 70%); animation: rfx-fade .25s ease-out; }
+#rfx.out { opacity: 0; transform: translateY(-120px) scale(.6); transition: opacity .6s ease-in, transform .7s cubic-bezier(.5,0,.75,0); }
+.rfx-rays { position: absolute; left: 50%; top: 46%; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255,226,120,.32) 0deg 9deg, rgba(255,226,120,0) 9deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: rfx-spin 6s linear infinite, rfx-grow .5s cubic-bezier(.2,1.4,.4,1) both; }
+.rfx-row { position: relative; display: flex; gap: 22px; align-items: flex-end; margin-top: -40px; }
+.rfx-item { display: flex; flex-direction: column; align-items: center; animation: rfx-pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+.rfx-ic { display: block; width: 96px; height: 96px; background: center / contain no-repeat; font-style: normal;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(255,214,90,.55)); animation: rfx-float 1.6s ease-in-out .6s infinite; }
+.rfx-row .rfx-item:nth-child(n+2) .rfx-ic { width: 80px; height: 80px; }
+.rfx-coin { background-image: url("art/ui/coin.png"); }
+.rfx-wand { background-image: url("art/ui/wand.png"); }
+.rfx-hint { background-image: url("art/ui/hint.png"); }
+.rfx-heart { background-image: url("art/ui/heart.png"); }
+.rfx-item b { margin-top: 6px; font-family: "Cinzel", "Cinzel Decorative", Georgia, serif; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: 1px;
+  background: linear-gradient(180deg, #fffbe0 0%, #ffd84a 45%, #e09a10 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px rgba(90,50,0,.55); filter: drop-shadow(0 3px 0 #4a2a02) drop-shadow(0 4px 8px rgba(0,0,0,.7)); white-space: nowrap; }
+.rfx-row .rfx-item:nth-child(n+2) b { font-size: 26px; }
+.rfx-note { position: relative; margin-top: 14px; padding: 6px 14px; border-radius: 99px; font: 800 13px "Nunito", var(--font); color: #fff4d6;
+  background: rgba(10,10,20,.7); border: 1px solid rgba(255,216,74,.5); animation: rfx-pop .5s .3s cubic-bezier(.2,1.4,.4,1) both; }
+.rfx-spark { position: absolute; left: 50%; top: 44%; width: 26px; height: 26px; margin: -13px; background: url("art/ui/coin.png") center / contain no-repeat;
+  opacity: 0; animation: rfx-spark 1s ease-out both; }
+@keyframes rfx-fade { from { opacity: 0; } }
+@keyframes rfx-spin { to { transform: rotate(360deg); } }
+@keyframes rfx-grow { from { transform: scale(.2); opacity: 0; } }
+@keyframes rfx-pop { 0% { transform: scale(.2) translateY(30px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes rfx-float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+@keyframes rfx-spark { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.9) rotate(200deg); } }
+@media (prefers-reduced-motion: reduce) { #rfx, #rfx *, .rfx-rays { animation: none !important; } .rfx-spark { display: none; } }
+
+/* daily rewards: a treasure chest at every target instead of "+50" and hearts; it opens (lid up) once claimed */
+.lad-mark.chest .lad-prize { width: 46px; height: 46px; padding: 0; background: url("art/ui/chest.png") center / contain no-repeat; border: 0; box-shadow: none;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)) grayscale(.35) brightness(.8); font-size: 0; color: transparent; }
+.lad-mark.chest.ready .lad-prize { filter: drop-shadow(0 0 10px rgba(255,214,90,.95)) drop-shadow(0 3px 4px rgba(0,0,0,.6)); animation: chest-wiggle 1.4s ease-in-out infinite; }
+.lad-mark.chest.done .lad-prize { background-image: url("art/ui/chest-open.png"); filter: drop-shadow(0 0 8px rgba(255,214,90,.7)) drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+.lad-mark.chest.opening .lad-prize { animation: chest-open .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes chest-wiggle { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-8deg) scale(1.06); } 80% { transform: rotate(7deg) scale(1.06); } 90% { transform: rotate(-4deg); } }
+@keyframes chest-open { 0% { transform: scale(.7) translateY(6px); } 60% { transform: scale(1.25) translateY(-6px); } 100% { transform: none; } }
+.rfx-row.n2 { gap: 18px; }
+.rfx-row.n3 { gap: 10px; }
+.rfx-row.n3 .rfx-item .rfx-ic, .rfx-row.n3 .rfx-item:nth-child(n+2) .rfx-ic { width: 68px; height: 68px; }
+.rfx-row.n3 .rfx-item b, .rfx-row.n3 .rfx-item:nth-child(n+2) b { font-size: 22px; }
+.rfx-row.n2 .rfx-item:nth-child(n+2) .rfx-ic { width: 84px; height: 84px; }

@@ -58,7 +58,8 @@ const Extras = (function () {
   }
   function reward(coins, extra) {
     Sounds.play('correct'); App.buzz([30, 40, 30]);
-    Game.toast('+' + coins + ' 🪙' + (extra || ''));
+    const wand = /🪄/.test(extra || '');                 // ' +1 🪄' = one eliminate as well
+    rewardFx({ coins: coins, wands: wand ? 1 : 0, note: extra && !wand ? extra.replace(/^ · /, '') : '' });
     App.update();
   }
 
